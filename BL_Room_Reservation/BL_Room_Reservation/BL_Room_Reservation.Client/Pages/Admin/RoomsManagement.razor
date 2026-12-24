@@ -1,237 +1,183 @@
 ﻿@page "/admin/rooms"
-@using Microsoft.AspNetCore.Authorization
-@using Microsoft.AspNetCore.Components.QuickGrid
-@using BL_Room_Reservation.Shared.DTOs.Rooms
-@using BL_Room_Reservation.Shared.Interfaces
-@attribute [Authorize]
+
 @rendermode @(new InteractiveAutoRenderMode(prerender: false))
-@inject IRoomService RoomService
+@attribute [Authorize(Roles = nameof(UserRole.Admin))]
 
+<PageTitle>Manage Rooms</PageTitle>
 
+<div class="container py-4">
+    <h2 class="mb-4">Room & SVG Layout Management</h2>
 
-@using System.Text
-@inject IJSRuntime JS
-
-<PageTitle>Rooms Management - BL_Room_Reservation</PageTitle>
-
-<div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="mb-0"><i class="bi bi-collection-fill text-primary me-2"></i>Rooms Management</h2>
-        <div class="d-flex gap-2">
-            <button type="button" class="btn btn-outline-success" @onclick="ExportCsvAsync" disabled="@(!FilteredItems.Any())">
-                <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV
-            </button>
-            <button type="button" class="btn btn-primary" @onclick="OpenCreateModal">
-                <i class="bi bi-plus-lg me-1"></i> New Room
-            </button>
-        </div>
-    </div>
-
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <input type="search" class="form-control" style="width: 300px;" placeholder="Search by name or description..."
-                   @bind="searchTerm" @bind:event="oninput" />
-            
-            <div class="form-check ms-2">
-                <input class="form-check-input" type="checkbox" id="includeDeletedCheck"
-                       checked="@includeDeleted" @onchange="OnIncludeDeletedChanged" />
-                <label class="form-check-label text-nowrap" for="includeDeletedCheck">Show deleted</label>
-            </div>
-            <button class="btn btn-outline-secondary text-nowrap ms-2" @onclick="ResetFiltersAsync">Reset</button>
-        </div>
-
-        <div class="d-flex align-items-center gap-2">
-            <span class="text-nowrap">Lines:</span>
-            <select class="form-select w-auto" @bind="pagination.ItemsPerPage">
-                <option value="10">10</option>
-                <option value="20">20</option>
-                <option value="@int.MaxValue">All (@FilteredItems.Count())</option>
-            </select>
-        </div>
-    </div>
-
-    @if (items is null)
+    @if (!string.IsNullOrEmpty(feedbackMessage))
     {
-        <p><em>Loading rooms...</em></p>
+        <div class="alert @(isError ? "alert-danger" : "alert-success") alert-dismissible fade show">
+            @feedbackMessage
+            <button type="button" class="btn-close" @onclick="() => feedbackMessage = null"></button>
+        </div>
     }
-    else if (!FilteredItems.Any())
-    {
-        <div class="alert alert-info">No rooms match the current filters.</div>
-    }
-    else
-    {
-        <div class="card shadow-sm">
-            <div class="table-responsive">
-                <QuickGrid Items="@FilteredItems" Pagination="@pagination" Class="table table-striped table-hover align-middle mb-0">
-                    <PropertyColumn Property="@(x => x.Id)" Title="ID" Sortable="true" />
-                    
-                    <PropertyColumn Property="@(x => x.Name)" Title="Name" Sortable="true" />
-                    <PropertyColumn Property="@(x => x.Description)" Title="Description" Sortable="true" />
-                    <TemplateColumn Title="Created" Sortable="true" SortBy="@(GridSort<RoomDto>.ByAscending(x => x.CreatedAt))">
-                        @context.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")
-                    </TemplateColumn>
-                    
-                    <TemplateColumn Title="Status" Sortable="true" SortBy="@(GridSort<RoomDto>.ByAscending(x => x.IsDeleted))">
-                        @if (context.IsDeleted) { <span class="badge bg-danger">Deleted</span> }
-                        else { <span class="badge bg-success">Active</span> }
-                    </TemplateColumn>
 
-                    <TemplateColumn Title="Actions" Align="Align.End">
-                        <div class="d-flex justify-content-end gap-1">
-                            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="() => OpenEditModal(context)">
-                                <i class="bi bi-pencil-square me-1"></i> Edit
-                            </button>
-                            @if (!context.IsDeleted)
-                            {
-                                <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => DeleteAsync(context)">
-                                    <i class="bi bi-trash me-1"></i> Delete
-                                </button>
-                            }
-                            else
-                            {
-                                <button type="button" class="btn btn-outline-success btn-sm" @onclick="() => RestoreAsync(context)">
-                                    <i class="bi bi-arrow-counterclockwise me-1"></i> Restore
-                                </button>
-                            }
+    <div class="row g-4">
+        <!-- Create Room Form -->
+        <div class="col-lg-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-dark text-white">
+                    <h5 class="mb-0">Add New Room</h5>
+                </div>
+                <div class="card-body">
+                    <EditForm Model="newRoom" OnValidSubmit="CreateRoomAsync">
+                        <DataAnnotationsValidator />
+
+                        <div class="mb-3">
+                            <label class="form-label">Room Name</label>
+                            <InputText class="form-control" @bind-Value="newRoom.Name" placeholder="e.g., Studio B" />
+                            <ValidationMessage For="() => newRoom.Name" />
                         </div>
-                    </TemplateColumn>
-                </QuickGrid>
+
+                        <div class="mb-3">
+                            <label class="form-label">Room Type</label>
+                            <InputSelect class="form-select" @bind-Value="newRoom.Type">
+                                @foreach (var type in Enum.GetValues<RoomType>())
+                                {
+                                    <option value="@type">@type</option>
+                                }
+                            </InputSelect>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label">Rows (SVG)</label>
+                                <InputNumber class="form-control" @bind-Value="newRoom.RowsCount" />
+                                <ValidationMessage For="() => newRoom.RowsCount" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Columns (SVG)</label>
+                                <InputNumber class="form-control" @bind-Value="newRoom.ColumnsCount" />
+                                <ValidationMessage For="() => newRoom.ColumnsCount" />
+                            </div>
+                        </div>
+
+                        <div class="alert alert-info py-2 small">
+                            Auto-generated capacity: <strong>@(newRoom.RowsCount * newRoom.ColumnsCount) seats</strong>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Description</label>
+                            <InputTextArea class="form-control" rows="2" @bind-Value="newRoom.Description" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Image URL</label>
+                            <InputText class="form-control" @bind-Value="newRoom.ImageUrl" placeholder="https://..." />
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100" disabled="@isSubmitting">
+                            @(isSubmitting ? "Generating Grid..." : "Create Room")
+                        </button>
+                    </EditForm>
+                </div>
             </div>
         </div>
-        <div class="mt-3"><Paginator State="@pagination" /></div>
-    }
+
+        <!-- Rooms List -->
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">Configured Rooms (@rooms.Count)</h5>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Type</th>
+                                <th>SVG Grid</th>
+                                <th>Capacity</th>
+                                <th>Status</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var room in rooms)
+                            {
+                                <tr>
+                                    <td>
+                                        <strong>@room.Name</strong>
+                                        @if (!string.IsNullOrEmpty(room.Description))
+                                        {
+                                            <div class="small text-muted text-truncate" style="max-width: 220px;">
+                                                @room.Description
+                                            </div>
+                                        }
+                                    </td>
+                                    <td><span class="badge bg-secondary">@room.Type</span></td>
+                                    <td>@room.RowsCount × @room.ColumnsCount</td>
+                                    <td>@room.Capacity</td>
+                                    <td>
+                                        <span class="badge @(room.IsActive ? "bg-success" : "bg-danger")">
+                                            @(room.IsActive ? "Active" : "Inactive")
+                                        </span>
+                                    </td>
+                                    <td class="text-end">
+                                        <button class="btn btn-sm btn-outline-secondary"
+                                                @onclick="() => ToggleStatusAsync(room.Id)">
+                                            @(room.IsActive ? "Disable" : "Enable")
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
-@if (editingItem is not null)
-{
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title">@(editingItem.Id == 0 ? "New Room" : "Edit Room")</h5>
-                    <button type="button" class="btn-close btn-close-white" @onclick="CloseModal"></button>
-                </div>
-                <EditForm Model="editingItem" OnValidSubmit="SaveAsync">
-                    <DataAnnotationsValidator />
-                    <div class="modal-body">
-                        
-                        <div class="mb-3">
-                            <label class="form-label">Name <span class="text-danger">*</span></label>
-                            <InputText class="form-control" @bind-Value="editingItem.Name" />
-                            <ValidationMessage For="@(() => editingItem.Name)" class="text-danger small" />
-                        </div>
-                        <div class="mb-3">
-                            
-                            <label class="form-label">Description</label>
-                            <InputTextArea class="form-control" rows="3" @bind-Value="editingItem.Description" />
-                            <ValidationMessage For="@(() => editingItem.Description)" class="text-danger small" />
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-outline-secondary" @onclick="CloseModal">Cancel</button>
-                        <button type="submit" class="btn btn-primary" disabled="@isSaving">
-                            @(isSaving ? "Saving..." : "Save")
-                        </button>
-                    </div>
-                </EditForm>
-            </div>
-        </div>
-    </div>
-}
-
 @code {
-    private List<RoomDto>? items;
-    private RoomDto? editingItem;
-    private string searchTerm = string.Empty;
-    private bool includeDeleted;
-    private bool isSaving;
-    
-    
-    private PaginationState pagination = new() { ItemsPerPage = int.MaxValue };
+    private List<RoomDTO> rooms = [];
+    private CreateRoomDTO newRoom = new();
+    private bool isSubmitting;
+    private string? feedbackMessage;
+    private bool isError;
 
-    private IQueryable<RoomDto> FilteredItems => (items ?? [])
-        .Where(x => string.IsNullOrWhiteSpace(searchTerm)
-                 || x.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)
-                 || (x.Description != null && x.Description.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)))
-        .AsQueryable();
-
-    protected override async Task OnInitializedAsync() => await LoadAsync();
-
-    private async Task LoadAsync()
+    protected override async Task OnInitializedAsync()
     {
-        
-        
-        var result = await RoomService.GetAllAsync(searchTerm, includeDeleted);
-        if (result.Success) items = result.Data;
-        else ToastService.ShowError(result.Message ?? "Failed to load rooms.");
+        await LoadRoomsAsync();
     }
 
-    private void OpenCreateModal() => editingItem = new RoomDto();
-    private void OpenEditModal(RoomDto item) => editingItem = new RoomDto { Id = item.Id, Name = item.Name, Description = item.Description, CreatedAt = item.CreatedAt, IsDeleted = item.IsDeleted  };
-    private void CloseModal() => editingItem = null;
-
-    private async Task SaveAsync()
+    private async Task LoadRoomsAsync()
     {
-        if (editingItem is null) return;
-        isSaving = true;
-        try
+        var response = await RoomService.GetAllRoomsAsync();
+        if (response.Success && response.Data is not null)
         {
-            var result = editingItem.Id == 0
-                ? await RoomService.CreateAsync(editingItem)
-                : await RoomService.UpdateAsync(editingItem);
-
-            if (result.Success) { ToastService.ShowSuccess(result.Message ?? "Saved."); editingItem = null; await LoadAsync(); }
-            else ToastService.ShowError(result.Message ?? "Save failed.");
+            rooms = response.Data;
         }
-        finally { isSaving = false; }
     }
 
-    private async Task DeleteAsync(RoomDto item)
+    private async Task CreateRoomAsync()
     {
-        var res = await RoomService.SoftDeleteAsync(item.Id);
-        if (res.Success) { ToastService.ShowSuccess(res.Message ?? "Deactivated."); await LoadAsync(); }
-        else ToastService.ShowError(res.Message ?? "Error.");
-    }
+        isSubmitting = true;
+        var response = await RoomService.CreateRoomAsync(newRoom);
+        isError = !response.Success;
+        feedbackMessage = response.Message;
 
-    private async Task RestoreAsync(RoomDto item)
-    {
-        var res = await RoomService.RestoreAsync(item.Id);
-        if (res.Success) { ToastService.ShowSuccess(res.Message ?? "Restored."); await LoadAsync(); }
-        else ToastService.ShowError(res.Message ?? "Error.");
-    }
-
-    private async Task OnIncludeDeletedChanged(ChangeEventArgs e) { includeDeleted = e.Value is bool b && b; await LoadAsync(); }
-    private async Task ResetFiltersAsync() 
-    {
-        searchTerm = string.Empty; 
-        includeDeleted = false; 
-        
-        await LoadAsync(); 
-    }
-    
-    
-    private async Task ExportCsvAsync()
-    {
-        var sb = new StringBuilder();
-        sb.AppendLine("Id;Name;Description;CreatedAt;Status");
-
-        foreach (var item in FilteredItems)
+        if (response.Success)
         {
-            string status = item.IsDeleted ? "Deleted" : "Active";
-            sb.AppendLine($"{item.Id};{EscapeCsv(item.Name)};{EscapeCsv(item.Description)};{item.CreatedAt.ToLocalTime():dd/MM/yyyy};{status}");
+            newRoom = new CreateRoomDTO();
+            await LoadRoomsAsync();
         }
-
-        var bom = Encoding.UTF8.GetPreamble();
-        var csvBytes = bom.Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
-        var base64 = Convert.ToBase64String(csvBytes);
-        var fileName = $"rooms_{DateTime.Now:yyyyMMdd}.csv";
-
-        await JS.InvokeVoidAsync("eval", $"var a=document.createElement('a');a.href='data:text/csv;charset=utf-8;base64,{base64}';a.download='{fileName}';document.body.appendChild(a);a.click();document.body.removeChild(a);");
+        isSubmitting = false;
     }
 
-    private static string EscapeCsv(string? value)
+    private async Task ToggleStatusAsync(int roomId)
     {
-        if (string.IsNullOrEmpty(value)) return string.Empty;
-        return $"\"{value.Replace("\"", "\"\"")}\"";
+        var response = await RoomService.ToggleRoomStatusAsync(roomId);
+        isError = !response.Success;
+        feedbackMessage = response.Message;
+
+        if (response.Success)
+        {
+            await LoadRoomsAsync();
+        }
     }
 }

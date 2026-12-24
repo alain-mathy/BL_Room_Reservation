@@ -1,0 +1,192 @@
+﻿
+<div class="seat-map-wrapper bg-light rounded border p-3 text-center">
+    <!-- Legend -->
+    <div class="d-flex flex-wrap justify-content-center gap-3 mb-3 small">
+        <div class="d-flex align-items-center gap-1">
+            <span class="d-inline-block rounded" style="width: 16px; height: 16px; background-color: #e9ecef; border: 1px solid #adb5bd;"></span>
+            <span>Standard</span>
+        </div>
+        <div class="d-flex align-items-center gap-1">
+            <span class="d-inline-block rounded" style="width: 16px; height: 16px; background-color: #fff3cd; border: 1px solid #ffc107;"></span>
+            <span>VIP</span>
+        </div>
+        <div class="d-flex align-items-center gap-1">
+            <span class="d-inline-block rounded" style="width: 16px; height: 16px; background-color: #cff4fc; border: 1px solid #0dcaf0;"></span>
+            <span>Accessible (PRM)</span>
+        </div>
+        <div class="d-flex align-items-center gap-1">
+            <span class="d-inline-block rounded" style="width: 16px; height: 16px; background-color: #0d6efd; border: 1px solid #0a58ca;"></span>
+            <span>Selected</span>
+        </div>
+        <div class="d-flex align-items-center gap-1">
+            <span class="d-inline-block rounded" style="width: 16px; height: 16px; background-color: #6c757d; opacity: 0.45;"></span>
+            <span>Occupied</span>
+        </div>
+    </div>
+
+    <!-- Responsive SVG Canvas -->
+    <div class="overflow-auto">
+        <svg viewBox="0 0 @SvgWidth @SvgHeight"
+             style="max-width: 100%; height: auto; min-width: 420px; user-select: none;"
+             role="img"
+             aria-label="Interactive Seat Map for @SeatMap.RoomName">
+
+            <!-- Stage / Screen Indicator -->
+            @if (SeatMap.RoomType is RoomType.CinemaHall or RoomType.Theater or RoomType.ConferenceRoom)
+            {
+                <path d="M @(PaddingLeft) 28 Q @(SvgWidth / 2) 10 @(SvgWidth - PaddingRight) 28"
+                      fill="none"
+                      stroke="#495057"
+                      stroke-width="4"
+                      stroke-linecap="round" />
+                <svg:text x="@(SvgWidth / 2)"
+                          y="44"
+                          text-anchor="middle"
+                          fill="#6c757d"
+                          font-size="11"
+                          font-weight="600"
+                          letter-spacing="2">
+                    @(SeatMap.RoomType == RoomType.CinemaHall ? "SCREEN" : "STAGE / PRESENTATION")
+                </svg:text>
+            }
+            else
+            {
+                <rect x="@PaddingLeft" y="16" width="@(SvgWidth - PaddingLeft - PaddingRight)" height="24" rx="6" fill="#e9ecef" />
+                <svg:text x="@(SvgWidth / 2)" y="32" text-anchor="middle" fill="#495057" font-size="11" font-weight="600" letter-spacing="1.5">
+                    ENTRANCE / COMMON AREA
+                </svg:text>
+            }
+
+            <!-- Row Labels (A, B, C...) -->
+            @for (int r = 0; r < SeatMap.RowsCount; r++)
+            {
+                int yCenter = PaddingTop + (r * (SeatHeight + GapY)) + (SeatHeight / 2) + 4;
+                <svg:text x="18" y="@yCenter" text-anchor="middle" fill="#6c757d" font-size="12" font-weight="bold">
+                    @GetRowLetter(r)
+                </svg:text>
+            }
+
+            <!-- Interactive Seats -->
+            @foreach (var seat in SeatMap.Seats)
+            {
+                int x = PaddingLeft + (seat.ColumnIndex * (SeatWidth + GapX));
+                int y = PaddingTop + (seat.RowIndex * (SeatHeight + GapY));
+                bool isSelected = SelectedSeatIds.Contains(seat.Id);
+
+                string fill = GetSeatFill(seat, isSelected);
+                string stroke = GetSeatStroke(seat, isSelected);
+                string textColor = GetSeatTextColor(seat, isSelected);
+                string cursor = seat.IsOccupied ? "not-allowed" : "pointer";
+                double opacity = seat.IsOccupied ? 0.45 : 1.0;
+
+                <g style="cursor: @cursor; opacity: @opacity; transition: transform 0.1s ease;"
+                   @onclick="() => HandleSeatClick(seat)">
+                    <title>@seat.Label - @seat.Price.FormatPrice(SeatMap.Currency) @(seat.IsOccupied ? "[Occupied]" : "")</title>
+
+                    <!-- Seat Base -->
+                    <rect x="@x"
+                          y="@y"
+                          width="@SeatWidth"
+                          height="@SeatHeight"
+                          rx="7"
+                          fill="@fill"
+                          stroke="@stroke"
+                          stroke-width="@(isSelected ? 2.5 : 1.5)" />
+
+                    <!-- Seat Backrest Accent -->
+                    <rect x="@(x + 6)"
+                          y="@(y + SeatHeight - 5)"
+                          width="@(SeatWidth - 12)"
+                          height="3"
+                          rx="1.5"
+                          fill="@stroke" />
+
+                    <!-- Seat Label -->
+                    <svg:text x="@(x + SeatWidth / 2)"
+                              y="@(y + (SeatHeight / 2) + 3)"
+                              text-anchor="middle"
+                              fill="@textColor"
+                              font-size="10"
+                              font-weight="600">
+                        @GetShortLabel(seat.Label)
+                    </svg:text>
+                </g>
+            }
+        </svg>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public SessionSeatMapDTO SeatMap { get; set; } = default!;
+
+    [Parameter]
+    public HashSet<int> SelectedSeatIds { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<SeatDTO> OnSeatClicked { get; set; }
+
+    private const int SeatWidth = 44;
+    private const int SeatHeight = 38;
+    private const int GapX = 10;
+    private const int GapY = 12;
+    private const int PaddingLeft = 42;
+    private const int PaddingRight = 24;
+    private const int PaddingTop = 68;
+    private const int PaddingBottom = 24;
+
+    private int SvgWidth => PaddingLeft + PaddingRight + (SeatMap.ColumnsCount * SeatWidth) + (Math.Max(0, SeatMap.ColumnsCount - 1) * GapX);
+    private int SvgHeight => PaddingTop + PaddingBottom + (SeatMap.RowsCount * SeatHeight) + (Math.Max(0, SeatMap.RowsCount - 1) * GapY);
+
+    private async Task HandleSeatClick(SeatDTO seat)
+    {
+        if (!seat.IsOccupied && seat.IsActive)
+        {
+            await OnSeatClicked.InvokeAsync(seat);
+        }
+    }
+
+    private static string GetSeatFill(SeatDTO seat, bool isSelected)
+    {
+        if (seat.IsOccupied) return "#6c757d";
+        if (isSelected) return "#0d6efd";
+
+        return seat.Category switch
+        {
+            SeatCategory.VIP => "#fff3cd",
+            SeatCategory.AccessiblePRM => "#cff4fc",
+            _ => "#e9ecef"
+        };
+    }
+
+    private static string GetSeatStroke(SeatDTO seat, bool isSelected)
+    {
+        if (seat.IsOccupied) return "#495057";
+        if (isSelected) return "#0a58ca";
+
+        return seat.Category switch
+        {
+            SeatCategory.VIP => "#ffc107",
+            SeatCategory.AccessiblePRM => "#0dcaf0",
+            _ => "#adb5bd"
+        };
+    }
+
+    private static string GetSeatTextColor(SeatDTO seat, bool isSelected)
+    {
+        if (seat.IsOccupied || isSelected) return "#ffffff";
+        return "#212529";
+    }
+
+    private static string GetRowLetter(int rowIndex)
+    {
+        if (rowIndex < 26) return ((char)('A' + rowIndex)).ToString();
+        return $"{(char)('A' + (rowIndex / 26) - 1)}{(char)('A' + (rowIndex % 26))}";
+    }
+
+    private static string GetShortLabel(string label)
+    {
+        // Shortens "Desk-A1" to "A1" inside the small SVG box while keeping full label in tooltip & cart
+        return label.StartsWith("Desk-", StringComparison.OrdinalIgnoreCase) ? label[5..] : label;
+    }
+}

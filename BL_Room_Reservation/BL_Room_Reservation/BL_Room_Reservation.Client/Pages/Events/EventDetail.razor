@@ -1,0 +1,170 @@
+﻿@page "/events/{Slug}"
+
+@if (eventDetail is not null)
+{
+    <PageTitle>@eventDetail.Title - Book Online</PageTitle>
+
+    <HeadContent>
+        <meta name="description" content="@GetMetaDescription(eventDetail.Description)" />
+        <meta property="og:title" content="@eventDetail.Title" />
+        <meta property="og:description" content="@GetMetaDescription(eventDetail.Description)" />
+        @if (!string.IsNullOrWhiteSpace(eventDetail.ImageUrl))
+        {
+            <meta property="og:image" content="@eventDetail.ImageUrl" />
+        }
+    </HeadContent>
+}
+else
+{
+    <PageTitle>Event Details</PageTitle>
+}
+
+<div class="container py-4">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/events">Events Catalog</a></li>
+            <li class="breadcrumb-item active" aria-current="page">@(eventDetail?.Title ?? Slug)</li>
+        </ol>
+    </nav>
+
+    @if (!string.IsNullOrEmpty(errorMessage) || eventDetail is null)
+    {
+        <div class="card shadow-sm text-center p-5">
+            <h4>Event not found</h4>
+            <p class="text-muted">This event may have been unpublished or the link is no longer valid.</p>
+            <div>
+                <a href="/events" class="btn btn-primary">Back to Catalog</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4 mb-5">
+            <div class="col-lg-5">
+                @if (!string.IsNullOrWhiteSpace(eventDetail.ImageUrl))
+                {
+                    <img src="@eventDetail.ImageUrl"
+                         alt="@eventDetail.Title"
+                         class="img-fluid rounded shadow-sm w-100"
+                         style="max-height: 360px; object-fit: cover;" />
+                }
+                else
+                {
+                    <div class="bg-dark text-white rounded d-flex align-items-center justify-content-center shadow-sm"
+                         style="height: 300px;">
+                        <span class="fs-3 fw-bold">@eventDetail.Category</span>
+                    </div>
+                }
+            </div>
+
+            <div class="col-lg-7 d-flex flex-column justify-content-center">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="badge bg-primary">@eventDetail.Category</span>
+                    <span class="text-muted small">Duration: @eventDetail.DurationMinutes minutes</span>
+                </div>
+
+                <h1 class="display-6 fw-bold mb-3">@eventDetail.Title</h1>
+                <p class="lead text-secondary fs-6" style="white-space: pre-line;">@eventDetail.Description</p>
+            </div>
+        </div>
+
+        <section>
+            <h2 class="h4 fw-bold mb-3">Available Sessions & Time Slots</h2>
+
+            @if (eventDetail.Sessions.Count == 0)
+            {
+                <div class="alert alert-info">
+                    No upcoming sessions are currently scheduled for this event. Check back soon!
+                </div>
+            }
+            else
+            {
+                <div class="list-group shadow-sm">
+                    @foreach (var session in eventDetail.Sessions)
+                    {
+                        bool isSoldOut = session.AvailableSeats <= 0;
+
+                        <div class="list-group-item list-group-item-action p-3">
+                            <div class="row align-items-center g-3">
+                                <div class="col-md-4">
+                                    <div class="fw-bold fs-5">
+                                        @session.StartTime.ToLocalTime().ToString("dddd, dd MMM yyyy")
+                                    </div>
+                                    <div class="text-primary fw-semibold">
+                                        @session.StartTime.ToLocalTime().ToString("HH:mm") - @session.EndTime.ToLocalTime().ToString("HH:mm")
+                                    </div>
+                                </div>
+
+                                <div class="col-md-3">
+                                    <span class="text-muted small d-block">Room / Space</span>
+                                    <strong>@session.RoomName</strong>
+                                </div>
+
+                                <div class="col-md-2">
+                                    <span class="text-muted small d-block">Availability</span>
+                                    @if (isSoldOut)
+                                    {
+                                        <span class="badge bg-danger">Sold Out</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                            @session.AvailableSeats / @session.TotalSeats seats left
+                                        </span>
+                                    }
+                                </div>
+
+                                <div class="col-md-3 text-md-end">
+                                    <div class="mb-1">
+                                        <span class="text-muted small">From </span>
+                                        <strong class="fs-5">@session.BasePrice.FormatPrice(session.Currency)</strong>
+                                    </div>
+
+                                    @if (isSoldOut)
+                                    {
+                                        <button class="btn btn-secondary btn-sm" disabled>Full</button>
+                                    }
+                                    else
+                                    {
+                                        <a href="/booking/@session.Id" class="btn btn-primary btn-sm px-3">
+                                            Select Seats
+                                        </a>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public string Slug { get; set; } = string.Empty;
+
+    private EventDetailDTO? eventDetail;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var response = await EventService.GetEventBySlugAsync(Slug);
+        if (response.Success && response.Data is not null)
+        {
+            eventDetail = response.Data;
+        }
+        else
+        {
+            errorMessage = response.Message;
+        }
+    }
+
+    private static string GetMetaDescription(string description)
+    {
+        if (string.IsNullOrWhiteSpace(description))
+            return string.Empty;
+
+        return description.Length <= 155 ? description : description[..152] + "...";
+    }
+}

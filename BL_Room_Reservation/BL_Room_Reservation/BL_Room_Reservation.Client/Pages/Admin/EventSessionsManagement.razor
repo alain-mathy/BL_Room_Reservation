@@ -1,11 +1,6 @@
-﻿@page "/admin/eventsessions"
-@using Microsoft.AspNetCore.Authorization
-@using Microsoft.AspNetCore.Components.QuickGrid
-@using BL_Room_Reservation.Shared.DTOs.EventSessions
-@using BL_Room_Reservation.Shared.Interfaces
+﻿@* @page "/admin/eventsessions"
 @attribute [Authorize]
 @rendermode @(new InteractiveAutoRenderMode(prerender: false))
-@inject IEventSessionService EventSessionService
 
 
 
@@ -161,7 +156,7 @@
     {
         
         
-        var result = await EventSessionService.GetAllAsync(searchTerm, includeDeleted);
+        var result = await EventService.GetAllAsync(searchTerm, includeDeleted);
         if (result.Success) items = result.Data;
         else ToastService.ShowError(result.Message ?? "Failed to load eventsessions.");
     }
@@ -177,8 +172,8 @@
         try
         {
             var result = editingItem.Id == 0
-                ? await EventSessionService.CreateAsync(editingItem)
-                : await EventSessionService.UpdateAsync(editingItem);
+                ? await EventService.CreateAsync(editingItem)
+                : await EventService.UpdateAsync(editingItem);
 
             if (result.Success) { ToastService.ShowSuccess(result.Message ?? "Saved."); editingItem = null; await LoadAsync(); }
             else ToastService.ShowError(result.Message ?? "Save failed.");
@@ -188,14 +183,14 @@
 
     private async Task DeleteAsync(EventSessionDto item)
     {
-        var res = await EventSessionService.SoftDeleteAsync(item.Id);
+        var res = await EventService.SoftDeleteAsync(item.Id);
         if (res.Success) { ToastService.ShowSuccess(res.Message ?? "Deactivated."); await LoadAsync(); }
         else ToastService.ShowError(res.Message ?? "Error.");
     }
 
     private async Task RestoreAsync(EventSessionDto item)
     {
-        var res = await EventSessionService.RestoreAsync(item.Id);
+        var res = await EventService.RestoreAsync(item.Id);
         if (res.Success) { ToastService.ShowSuccess(res.Message ?? "Restored."); await LoadAsync(); }
         else ToastService.ShowError(res.Message ?? "Error.");
     }
@@ -234,4 +229,4 @@
         if (string.IsNullOrEmpty(value)) return string.Empty;
         return $"\"{value.Replace("\"", "\"\"")}\"";
     }
-}
+} *@

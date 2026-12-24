@@ -1,0 +1,341 @@
+﻿@page "/booking/{SessionId:int}"
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+@implements IDisposable
+@inject IEventService EventService
+@inject IReservationService ReservationService
+@inject CartStateService CartState
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+
+<PageTitle>Select Seats - @(seatMap?.EventTitle ?? "Booking")</PageTitle>
+
+<div class="container py-4">
+    @if (isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="mt-2 text-muted">Loading interactive seat map...</p>
+        </div>
+    }
+    else if (seatMap is null)
+    {
+        <div class="alert alert-danger">
+            <h5>Session unavailable</h5>
+            <p>@errorMessage</p>
+            <a href="/events" class="btn btn-outline-danger btn-sm">Back to Events</a>
+        </div>
+    }
+    else
+    {
+        <!-- Header -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-3 border-bottom">
+            <div>
+                <a href="/events/@seatMap.EventSlug" class="text-decoration-none small">&larr; Back to @seatMap.EventTitle</a>
+                <h1 class="h3 fw-bold mb-1 mt-1">@seatMap.EventTitle</h1>
+                <div class="text-muted">
+                    <strong>@seatMap.RoomName</strong> &bull;
+                    @seatMap.StartTime.ToLocalTime().ToString("dddd, dd MMM yyyy 'at' HH:mm")
+                </div>
+            </div>
+
+            <button class="btn btn-outline-secondary btn-sm mt-2 mt-md-0" @onclick="RefreshSeatMapAsync" disabled="@isProcessing">
+                Refresh Availability
+            </button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="alert alert-danger alert-dismissible fade show">
+                @errorMessage
+                <button type="button" class="btn-close" @onclick="() => errorMessage = null"></button>
+            </div>
+        }
+
+        <div class="row g-4">
+            <!-- Left Column: Interactive SVG Seat Map -->
+            <div class="col-lg-8">
+                <InteractiveSeatMap SeatMap="seatMap"
+                                    SelectedSeatIds="selectedIds"
+                                    OnSeatClicked="OnSeatClicked" />
+            </div>
+
+            <!-- Right Column: Dynamic Cart & Checkout -->
+            <div class="col-lg-4">
+                <div class="card shadow-sm sticky-top" style="top: 1.5rem;">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Your Selection</h5>
+                        <span class="badge bg-primary">@CartState.Count seat(s)</span>
+                    </div>
+
+                    <div class="card-body">
+                        @if (CartState.ActivePendingReservation is not null)
+                        {
+                            <!-- Step 2: 10-Minute Locked Cart & Final Confirmation -->
+                            <div class="alert alert-warning py-2 mb-3 text-center">
+                                <small class="d-block fw-semibold">Seats temporarily locked!</small>
+                                <span class="fs-5 fw-bold font-monospace">@remainingTimeFormatted</span>
+                            </div>
+
+                            <p class="small text-muted mb-2">
+                                Reference: <strong>@CartState.ActivePendingReservation.ReferenceCode</strong>
+                            </p>
+
+                            <ul class="list-group list-group-flush mb-3">
+                                @foreach (var item in CartState.ActivePendingReservation.Items)
+                                {
+                                    <li class="list-group-item d-flex justify-content-between px-0">
+                                        <span>@item.SeatLabel <small class="text-muted">(@item.Category)</small></span>
+                                        <strong>@item.UnitPrice.ToString("C")</strong>
+                                    </li>
+                                }
+                            </ul>
+
+                            <div class="d-flex justify-content-between align-items-center border-top pt-3 mb-3">
+                                <span class="fs-5 fw-bold">Total to Pay</span>
+                                <span class="fs-4 fw-bold text-success">@CartState.ActivePendingReservation.TotalAmount.ToString("C")</span>
+                            </div>
+
+                            <div class="d-grid gap-2">
+                                <button class="btn btn-success btn-lg"
+                                        disabled="@isProcessing"
+                                        @onclick="ConfirmBookingAsync">
+                                    @(isProcessing ? "Confirming..." : "Confirm & Book Now")
+                                </button>
+                                <button class="btn btn-outline-danger btn-sm"
+                                        disabled="@isProcessing"
+                                        @onclick="ReleasePendingLockAsync">
+                                    Cancel Lock & Change Seats
+                                </button>
+                            </div>
+                        }
+                        else if (CartState.Count == 0)
+                        {
+                            <!-- Empty Cart -->
+                            <div class="text-center py-4 text-muted">
+                                <p class="mb-1">No seats selected yet.</p>
+                                <small>Click on any available seat on the SVG map to add it to your cart.</small>
+                            </div>
+                        }
+                        else
+                        {
+                            <!-- Step 1: Dynamic Seat List -->
+                            <ul class="list-group list-group-flush mb-3">
+                                @foreach (var seat in CartState.SelectedSeats)
+                                {
+                                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                        <div>
+                                            <strong>@seat.Label</strong>
+                                            <span class="badge bg-light text-dark border ms-1">@seat.Category</span>
+                                        </div>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span>@seat.Price.FormatPrice(CartState.Currency)</span>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-danger py-0 px-1"
+                                                    title="Remove seat"
+                                                    @onclick="() => RemoveSeat(seat.Id)">
+                                                &times;
+                                            </button>
+                                        </div>
+                                    </li>
+                                }
+                            </ul>
+
+                            <div class="d-flex justify-content-between align-items-center border-top pt-3 mb-3">
+                                <span class="fs-5 fw-bold">Subtotal</span>
+                                <span class="fs-4 fw-bold text-primary">@CartState.TotalAmount.ToString("C")</span>
+                            </div>
+
+                            <div class="d-grid">
+                                <button class="btn btn-primary btn-lg"
+                                        disabled="@isProcessing"
+                                        @onclick="LockSeatsAndProceedAsync">
+                                    @(isProcessing ? "Reserving Seats..." : "Proceed to Checkout")
+                                </button>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int SessionId { get; set; }
+
+    private SessionSeatMapDTO? seatMap;
+    private HashSet<int> selectedIds = [];
+    private bool isLoading = true;
+    private bool isProcessing;
+    private string? errorMessage;
+
+    private System.Timers.Timer? countdownTimer;
+    private string remainingTimeFormatted = "10:00";
+
+    protected override async Task OnInitializedAsync()
+    {
+        CartState.OnChange += OnCartStateChanged;
+        await LoadSeatMapAsync();
+    }
+
+    private async Task LoadSeatMapAsync()
+    {
+        isLoading = true;
+        var response = await EventService.GetSessionSeatMapAsync(SessionId);
+        if (response.Success && response.Data is not null)
+        {
+            seatMap = response.Data;
+            CartState.InitializeSession(seatMap);
+            SyncSelectedIds();
+        }
+        else
+        {
+            errorMessage = response.Message;
+        }
+        isLoading = false;
+    }
+
+    private async Task RefreshSeatMapAsync()
+    {
+        isProcessing = true;
+        var response = await EventService.GetSessionSeatMapAsync(SessionId);
+        if (response.Success && response.Data is not null)
+        {
+            seatMap = response.Data;
+            // Remove any seat from local cart that became occupied in the meantime
+            foreach (var seat in CartState.SelectedSeats.ToList())
+            {
+                var updatedSeat = seatMap.Seats.FirstOrDefault(s => s.Id == seat.Id);
+                if (updatedSeat is null || updatedSeat.IsOccupied)
+                {
+                    CartState.RemoveSeat(seat.Id);
+                }
+            }
+            SyncSelectedIds();
+        }
+        isProcessing = false;
+    }
+
+    private void OnSeatClicked(SeatDTO seat)
+    {
+        CartState.ToggleSeat(seat);
+    }
+    private void RemoveSeat(int seatId)
+    {
+        CartState.RemoveSeat(seatId);
+    }
+    private void OnCartStateChanged()
+    {
+        SyncSelectedIds();
+        InvokeAsync(StateHasChanged);
+    }
+    private void SyncSelectedIds()
+    {
+        selectedIds = CartState.SelectedSeats.Select(s => s.Id).ToHashSet();
+    }
+    private async Task LockSeatsAndProceedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        if (authState.User.Identity?.IsAuthenticated != true)
+        {
+            // Redirect unauthenticated users to login while preserving return URL
+            var returnUrl = Uri.EscapeDataString($"/booking/{SessionId}");
+            Navigation.NavigateTo($"/login?returnUrl={returnUrl}");
+            return;
+        }
+        isProcessing = true;
+        errorMessage = null;
+        var dto = new CreateReservationDTO
+        {
+            EventSessionId = SessionId,
+            SeatIds = CartState.SelectedSeats.Select(s => s.Id).ToList()
+        };
+        var response = await ReservationService.CreatePendingReservationAsync(dto);
+        if (response.Success && response.Data is not null)
+        {
+            CartState.SetPendingReservation(response.Data);
+            StartCountdown(response.Data.ExpiresAt);
+        }
+        else
+        {
+            errorMessage = response.Message;
+            await RefreshSeatMapAsync();
+        }
+        isProcessing = false;
+    }
+    private async Task ConfirmBookingAsync()
+    {
+        if (CartState.ActivePendingReservation is null)
+            return;
+        isProcessing = true;
+        errorMessage = null;
+        var response = await ReservationService.ConfirmReservationAsync(CartState.ActivePendingReservation.Id);
+        if (response.Success)
+        {
+            StopCountdown();
+            CartState.Clear();
+            Navigation.NavigateTo("/my-reservations");
+        }
+        else
+        {
+            errorMessage = response.Message;
+            StopCountdown();
+            CartState.Clear();
+            await RefreshSeatMapAsync();
+        }
+        isProcessing = false;
+    }
+    private async Task ReleasePendingLockAsync()
+    {
+        if (CartState.ActivePendingReservation is null)
+            return;
+        isProcessing = true;
+        await ReservationService.CancelReservationAsync(CartState.ActivePendingReservation.Id);
+        StopCountdown();
+        CartState.Clear();
+        await RefreshSeatMapAsync();
+        isProcessing = false;
+    }
+    private void StartCountdown(DateTime? expiresAtUtc)
+    {
+        StopCountdown();
+        if (expiresAtUtc is null) return;
+        countdownTimer = new System.Timers.Timer(1000);
+        countdownTimer.Elapsed += async (_, _) =>
+        {
+            var remaining = expiresAtUtc.Value - DateTime.UtcNow;
+            if (remaining <= TimeSpan.Zero)
+            {
+                StopCountdown();
+                await InvokeAsync(async () =>
+        {
+            errorMessage = "Your 10-minute reservation lock has expired.";
+            CartState.Clear();
+            await RefreshSeatMapAsync();
+            StateHasChanged();
+        });
+            }
+            else
+            {
+                remainingTimeFormatted = $"{(int)remaining.TotalMinutes:D2}:{remaining.Seconds:D2}";
+                await InvokeAsync(StateHasChanged);
+            }
+        };
+        countdownTimer.Start();
+    }
+    private void StopCountdown()
+    {
+        if (countdownTimer is not null)
+        {
+            countdownTimer.Stop();
+            countdownTimer.Dispose();
+            countdownTimer = null;
+        }
+    }
+    public void Dispose()
+    {
+        CartState.OnChange -= OnCartStateChanged;
+        StopCountdown();
+    }
+}

@@ -1,94 +1,136 @@
 ﻿@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+@implements IDisposable
+@inject CartStateService CartState
 
-<AuthorizeView>
-    <Authorized>
-        <div class="d-flex align-items-center gap-3">
-            @if (!context.User.IsInRole(nameof(UserRole.Admin)))
-            {
-                <!-- Quick access to My xxx (Users & Managers) -->
-                <a href="/my-xxx" class="btn btn-outline-primary btn-sm fw-semibold d-flex align-items-center gap-2">
-                    <i class="bi bi-bookmark-check"></i>
-                    <span>My xxx</span>
-                </a>
-
-                <!-- Dropdown visible for Users & Managers -->
-                <div class="dropdown position-relative">
-                    <button type="button"
-                            class="btn btn-light btn-sm dropdown-toggle d-flex align-items-center gap-1 fw-semibold border"
-                            @onclick="ToggleDropdown"
-                            aria-expanded="@_isDropdownOpen">
-                        <i class="bi bi-person-circle text-primary"></i>
-                        <span>Hello, @GetDisplayName(context.User)</span>
-                    </button>
-
-                    @if (_isDropdownOpen)
-                    {
-                        <!-- Transparent backdrop to close dropdown when clicking outside -->
-                        <div class="position-fixed top-0 start-0 w-100 h-100"
-                             style="z-index: 1040;"
-                             @onclick="CloseDropdown"></div>
-
-                        <ul class="dropdown-menu dropdown-menu-end show shadow-sm border-0 mt-1"
-                            style="z-index: 1050; right: 0; left: auto;"
-                            @onclick:stopPropagation="true">
-                            <li>
-                                <button type="button"
-                                        class="dropdown-item d-flex align-items-center gap-2 py-2"
-                                        @onclick='() => NavigateTo("/profile")'>
-                                    <i class="bi bi-person text-primary"></i>
-                                    <span>My Profile</span>
-                                </button>
-                            </li>
-                            <li>
-                                <button type="button"
-                                        class="dropdown-item d-flex align-items-center gap-2 py-2"
-                                        @onclick='() => NavigateTo("/change-password")'>
-                                    <i class="bi bi-key text-primary"></i>
-                                    <span>Change Password</span>
-                                </button>
-                            </li>
-                        </ul>
-                    }
-                </div>
-            }
-            else
-            {
-                <!-- Static display for Admin -->
-                <span class="text-dark small fw-semibold">
-                    <i class="bi bi-shield-lock text-primary me-1"></i>
-                    Hello, @GetDisplayName(context.User)
-                </span>
-            }
-
-            <!-- Logout Button (Visible for all authenticated roles) -->
-            <button type="button"
-                    class="btn btn-outline-danger btn-sm fw-semibold"
-                    @onclick="HandleLogoutAsync"
-                    disabled="@_isLoggingOut">
-                @if (_isLoggingOut)
+<div class="d-flex align-items-center gap-3">
+    <!-- Dynamic Cart Indicator (Visible whenever seats are selected, even before login) -->
+    @if (CartState.Count > 0 && CartState.CurrentSessionId.HasValue)
+    {
+        <a href="/booking/@CartState.CurrentSessionId"
+           class="btn btn-warning btn-sm fw-semibold d-flex align-items-center gap-2 position-relative shadow-sm"
+           title="Return to seat selection for @CartState.EventTitle">
+            <svg xmlns="http://w3.org" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                <path d="M0 1.5A.5.5 0 0 1 .5 1H2a.5.5 0 0 1 .485.379L2.89 3H14.5a.5.5 0 0 1 .491.592l-1.5 8A.5.5 0 0 1 13 12H4a.5.5 0 0 1-.491-.408L2.01 3.607 1.61 2H.5a.5.5 0 0 1-.5-.5M5 12a2 2 0 1 0 0 4 2 2 0 0 0 0-4m7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4m-7 1a1 1 0 1 1 0 2 1 1 0 0 1 0-2m7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2" />
+            </svg>
+            <span class="d-none d-sm-inline">@CartState.TotalAmount.FormatPrice(CartState.Currency)</span>
+            <span class="badge rounded-pill bg-dark text-white">@CartState.Count</span>
+        </a>
+    }
+     
+    <AuthorizeView>
+        <Authorized>
+            <div class="d-flex align-items-center gap-3">
+                @if (!context.User.IsInRole(nameof(UserRole.Admin)))
                 {
-                    <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
-                    <span>Signing out...</span>
+                    <!-- Quick access to My Bookings (Users & Managers) -->
+                    <a href="/my-reservations" class="btn btn-outline-primary btn-sm fw-semibold d-flex align-items-center gap-2">
+                        <svg xmlns="http://w3.org" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M0 4.5A1.5 1.5 0 0 1 1.5 3h13A1.5 1.5 0 0 1 16 4.5V6a.5.5 0 0 1-.5.5 1.5 1.5 0 0 0 0 3 .5.5 0 0 1 .5.5v1.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 0 11.5V10a.5.5 0 0 1 .5-.5 1.5 1.5 0 1 0 0-3A.5.5 0 0 1 0 6z" />
+                        </svg>
+                        <span>My Bookings</span>
+                    </a>
+
+                    <!-- Dropdown visible for Users & Managers -->
+                    <div class="dropdown position-relative">
+                        <button type="button"
+                                class="btn btn-light btn-sm dropdown-toggle d-flex align-items-center gap-1 fw-semibold border"
+                                @onclick="ToggleDropdown"
+                                aria-expanded="@_isDropdownOpen">
+                            <svg xmlns="http://w3.org" width="16" height="16" fill="currentColor" class="text-primary" viewBox="0 0 16 16">
+                                <path d="M11 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0" />
+                                <path fill-rule="evenodd" d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8m8-7a7 7 0 0 0-5.468 11.37C3.242 11.226 4.805 10 8 10s4.757 1.225 5.468 2.37A7 7 0 0 0 8 1" />
+                            </svg>
+                            <span>Hello, @GetDisplayName(context.User)</span>
+                        </button>
+
+                        @if (_isDropdownOpen)
+                        {
+                            <!-- Transparent backdrop to close dropdown when clicking outside -->
+                            <div class="position-fixed top-0 start-0 w-100 h-100"
+                                 style="z-index: 1040;"
+                                 @onclick="CloseDropdown"></div>
+
+                            <ul class="dropdown-menu dropdown-menu-end show shadow-sm border-0 mt-1"
+                                style="z-index: 1050; right: 0; left: auto;"
+                                @onclick:stopPropagation="true">
+                                <li>
+                                    <button type="button"
+                                            class="dropdown-item d-flex align-items-center gap-2 py-2"
+                                            @onclick='() => NavigateTo("/profile")'>
+                                        <svg xmlns="http://w3.org" width="15" height="15" fill="currentColor" class="text-primary" viewBox="0 0 16 16">
+                                            <path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6m2-3a2 2 0 1 1-4 0 2 2 0 0 1 4 0m4 8c0 1-1 1-1 1H3s-1 0-1-1 1-4 6-4 6 3 6 4" />
+                                        </svg>
+                                        <span>My Profile</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button"
+                                            class="dropdown-item d-flex align-items-center gap-2 py-2"
+                                            @onclick='() => NavigateTo("/change-password")'>
+                                        <svg xmlns="http://w3.org" width="15" height="15" fill="currentColor" class="text-primary" viewBox="0 0 16 16">
+                                            <path d="M0 8a4 4 0 0 1 7.465-2H14a.5.5 0 0 1 .354.146l1.5 1.5a.5.5 0 0 1 0 .708l-1.5 1.5a.5.5 0 0 1-.708 0L13 9.207l-.646.647a.5.5 0 0 1-.708 0L11 9.207l-.646.647a.5.5 0 0 1-.708 0L9 9.207l-.646.647A.5.5 0 0 1 8 10h-.535A4 4 0 0 1 0 8m4-3a3 3 0 1 0 2.712 4.285A.5.5 0 0 1 7.163 9h.63l.853-.854a.5.5 0 0 1 .708 0l.646.647.646-.647a.5.5 0 0 1 .708 0l.646.647.646-.647a.5.5 0 0 1 .708 0l.646.647.793-.793-1-1h-6.63a.5.5 0 0 1-.451-.285A3 3 0 0 0 4 5" />
+                                        </svg>
+                                        <span>Change Password</span>
+                                    </button>
+                                </li>
+                            </ul>
+                        }
+                    </div>
                 }
                 else
                 {
-                    <i class="bi bi-box-arrow-right me-1"></i>
-                    <span>Logout</span>
+                    <!-- Static display for Admin -->
+                    <span class="text-dark small fw-semibold d-flex align-items-center gap-1">
+                        <svg xmlns="http://w3.org" width="15" height="15" fill="currentColor" class="text-primary" viewBox="0 0 16 16">
+                            <path d="M5.338 1.59a61 61 0 0 0-2.837.856.48.48 0 0 0-.328.39c-.554 4.157.726 7.19 2.253 9.188a10.7 10.7 0 0 0 2.287 2.233c.346.244.652.42.893.533q.18.085.293.118a1 1 0 0 0 .101.025 1 1 0 0 0 .1-.025q.114-.034.294-.118c.24-.113.547-.29.893-.533a10.7 10.7 0 0 0 2.287-2.233c1.527-1.997 2.807-5.031 2.253-9.188a.48.48 0 0 0-.328-.39c-.651-.213-1.75-.56-2.837-.855C9.552 1.29 8.531 1.067 8 1.067c-.53 0-1.552.223-2.662.524zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5m.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2" />
+                        </svg>
+                        <span>Hello, @GetDisplayName(context.User)</span>
+                    </span>
                 }
-            </button>
-        </div> 
-    </Authorized>
-    <NotAuthorized>
-        <div class="d-flex align-items-center gap-2">
-            <a href="/login" class="btn btn-outline-primary btn-sm fw-semibold">Sign In</a>
-            <a href="/register" class="btn btn-primary btn-sm fw-semibold">Register</a>
-        </div>
-    </NotAuthorized>
-</AuthorizeView>
+
+                <!-- Logout Button (Visible for all authenticated roles) -->
+                <button type="button"
+                        class="btn btn-outline-danger btn-sm fw-semibold d-flex align-items-center gap-1"
+                        @onclick="HandleLogoutAsync"
+                        disabled="@_isLoggingOut">
+                    @if (_isLoggingOut)
+                    {
+                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        <span>Signing out...</span>
+                    }
+                    else
+                    {
+                        <svg xmlns="http://w3.org" width="15" height="15" fill="currentColor" viewBox="0 0 16 16">
+                            <path fill-rule="evenodd" d="M10 12.5a.5.5 0 0 1-.5.5h-8a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5h8a.5.5 0 0 1 .5.5v2a.5.5 0 0 0 1 0v-2A1.5 1.5 0 0 0 9.5 2h-8A1.5 1.5 0 0 0 0 3.5v9A1.5 1.5 0 0 0 1.5 14h8a1.5 1.5 0 0 0 1.5-1.5v-2a.5.5 0 0 0-1 0z" />
+                            <path fill-rule="evenodd" d="M15.854 8.354a.5.5 0 0 0 0-.708l-3-3a.5.5 0 0 0-.708.708L14.293 7.5H5.5a.5.5 0 0 0 0 1h8.793l-2.147 2.146a.5.5 0 0 0 .708.708z" />
+                        </svg>
+                        <span>Logout</span>
+                    }
+                </button>
+            </div>
+        </Authorized>
+        <NotAuthorized>
+            <div class="d-flex align-items-center gap-2">
+                <a href="/login" class="btn btn-outline-primary btn-sm fw-semibold">Sign In</a>
+                <a href="/register" class="btn btn-primary btn-sm fw-semibold">Register</a>
+            </div>
+        </NotAuthorized>
+    </AuthorizeView>
+</div>
 
 @code {
     private bool _isLoggingOut;
     private bool _isDropdownOpen;
+
+    protected override void OnInitialized()
+    {
+        CartState.OnChange += OnCartChanged;
+    }
+
+    private void OnCartChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
 
     private void ToggleDropdown()
     {
@@ -117,6 +159,7 @@
         try
         {
             await JS.InvokeAsync<bool>("authHelper.logout", "/api/auth/logout");
+            CartState.Clear();
             Navigation.NavigateTo("/", forceLoad: true);
         }
         catch
@@ -133,5 +176,10 @@
     {
         _isDropdownOpen = false;
         Navigation.NavigateTo(url);
+    }
+
+    public void Dispose()
+    {
+        CartState.OnChange -= OnCartChanged;
     }
 }

@@ -15,6 +15,7 @@ public class EventSession
     public DateTime EndTime { get; set; }
     public decimal BasePrice { get; set; }
     public bool IsCancelled { get; set; } = false;
+    public string Currency { get; set; } = "EUR";
 
     public ICollection<Reservation> Reservations { get; set; } = [];
     public ICollection<ReservationItem> ReservationItems { get; set; } = [];

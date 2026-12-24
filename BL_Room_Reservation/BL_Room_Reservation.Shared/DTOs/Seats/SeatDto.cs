@@ -1,18 +1,16 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using BL_Room_Reservation.Shared.Enums;
+using System.ComponentModel.DataAnnotations;
 
 namespace BL_Room_Reservation.Shared.DTOs.Seats;
 
-public class SeatDto
+public class SeatDTO
 {
     public int Id { get; set; }
-
-    [Required(ErrorMessage = "Name is required.")]
-    [MaxLength(100)]
-    public string Name { get; set; } = string.Empty;
-
-    [MaxLength(500)]
-    public string? Description { get; set; }
-
-    public DateTime CreatedAt { get; set; }
-    public bool IsDeleted { get; set; }
+    public string Label { get; set; } = string.Empty;
+    public int RowIndex { get; set; }
+    public int ColumnIndex { get; set; }
+    public SeatCategory Category { get; set; }
+    public decimal Price { get; set; }
+    public bool IsOccupied { get; set; }
+    public bool IsActive { get; set; }
 }

@@ -20,11 +20,21 @@
 @using BL_Room_Reservation.Shared.DTOs.Auth
 @using BL_Room_Reservation.Shared.DTOs.Users
 @using BL_Room_Reservation.Shared.DTOs.Role
+@using BL_Room_Reservation.Shared.DTOs.Reservations
+@using BL_Room_Reservation.Shared.DTOs.Rooms
+@using BL_Room_Reservation.Shared.DTOs.EventSessions
+@using BL_Room_Reservation.Shared.DTOs.Events
+@using BL_Room_Reservation.Shared.DTOs.Seats
+@using BL_Room_Reservation.Shared.DTOs.Admin
+@using BL_Room_Reservation.Shared.Helpers
 
 @inject IAddressService AddressService
 @inject IAuthService AuthService
 @inject IUserService UserService
 @inject IRoleService RoleService
+@inject IRoomService RoomService
+@inject IEventService EventService
+@inject IReservationService ReservationService
 @inject ToastService ToastService
 @inject NavigationManager Navigation
 @inject IJSRuntime JS

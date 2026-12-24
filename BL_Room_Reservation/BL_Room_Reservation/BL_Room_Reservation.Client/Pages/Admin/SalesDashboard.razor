@@ -1,0 +1,184 @@
+﻿@page "/manage/dashboard"
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+@attribute [Authorize(Roles = nameof(UserRole.Admin) + "," + nameof(UserRole.Manager))]
+
+<PageTitle>Sales & Occupancy Dashboard</PageTitle>
+
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-0">Sales & Occupancy Dashboard</h2>
+            <p class="text-muted small mb-0">Real-time ticketing revenue and room fill rates</p>
+        </div>
+        <button class="btn btn-outline-primary btn-sm" @onclick="LoadStatsAsync" disabled="@isLoading">
+            Refresh
+        </button>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status"></div>
+        </div>
+    }
+    else if (stats is null)
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+    else
+    {
+        <!-- KPI Cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-sm-6 col-xl-3">
+                <div class="card shadow-sm border-0 border-start border-4 border-success h-100">
+                    <div class="card-body">
+                        <span class="text-muted small text-uppercase fw-bold">Total Revenue</span>
+                        <h3 class="fw-bold text-success mt-1 mb-0">@stats.TotalRevenue.FormatPrice(stats.Currency)</h3>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-sm-6 col-xl-3">
+                <div class="card shadow-sm border-0 border-start border-4 border-primary h-100">
+                    <div class="card-body">
+                        <span class="text-muted small text-uppercase fw-bold">Tickets Sold</span>
+                        <h3 class="fw-bold text-primary mt-1 mb-0">@stats.TotalTicketsSold</h3>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-sm-6 col-xl-3">
+                <div class="card shadow-sm border-0 border-start border-4 border-info h-100">
+                    <div class="card-body">
+                        <span class="text-muted small text-uppercase fw-bold">Confirmed Orders</span>
+                        <h3 class="fw-bold text-dark mt-1 mb-0">@stats.ConfirmedBookingsCount</h3>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-sm-6 col-xl-3">
+                <div class="card shadow-sm border-0 border-start border-4 border-warning h-100">
+                    <div class="card-body">
+                        <span class="text-muted small text-uppercase fw-bold">Avg. Occupancy</span>
+                        <h3 class="fw-bold text-dark mt-1 mb-0">@stats.AverageOccupancyRate%</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <!-- Upcoming Sessions Fill Rate -->
+            <div class="col-lg-7">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-dark text-white">
+                        <h5 class="mb-0">Upcoming Sessions Occupancy</h5>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Event & Room</th>
+                                    <th>Date</th>
+                                    <th style="width: 30%;">Fill Rate</th>
+                                    <th class="text-end">Revenue</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var s in stats.UpcomingSessions)
+                                {
+                                    <tr>
+                                        <td>
+                                            <strong>@s.EventTitle</strong>
+                                            <div class="small text-muted">@s.RoomName</div>
+                                        </td>
+                                        <td class="small">@s.StartTime.ToLocalTime().ToString("dd MMM, HH:mm")</td>
+                                        <td>
+                                            <div class="d-flex justify-content-between small mb-1">
+                                                <span>@s.SoldSeats / @s.TotalSeats</span>
+                                                <span class="fw-bold">@s.OccupancyRate%</span>
+                                            </div>
+                                            <div class="progress" style="height: 8px;">
+                                                <div class="progress-bar @GetProgressColor(s.OccupancyRate)"
+                                                     role="progressbar"
+                                                     style="width: @s.OccupancyRate.ToString(System.Globalization.CultureInfo.InvariantCulture)%">
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td class="text-end fw-semibold">@s.Revenue.FormatPrice(s.Currency)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Confirmed Bookings -->
+            <div class="col-lg-5">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-light">
+                        <h5 class="mb-0">Recent Confirmed Orders</h5>
+                    </div>
+                    <ul class="list-group list-group-flush">
+                        @if (stats.RecentBookings.Count == 0)
+                        {
+                            <li class="list-group-item text-muted text-center py-4">No confirmed bookings yet.</li>
+                        }
+                        else
+                        {
+                            @foreach (var booking in stats.RecentBookings)
+                            {
+                                <li class="list-group-item">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <strong class="d-block">@booking.EventTitle</strong>
+                                            <small class="text-muted font-monospace">@booking.ReferenceCode</small>
+                                            <span class="badge bg-secondary ms-1">@booking.Items.Count seat(s)</span>
+                                        </div>
+                                        <div class="text-end">
+                                            <span class="fw-bold text-success d-block">@booking.TotalAmount.ToString("C", new System.Globalization.CultureInfo(stats.Currency))</span>
+                                            <small class="text-muted">@booking.CreatedAt.ToLocalTime().ToString("dd/MM HH:mm")</small>
+                                        </div>
+                                    </div>
+                                </li>
+                            }
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private DashboardStatsDTO? stats;
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadStatsAsync();
+    }
+
+    private async Task LoadStatsAsync()
+    {
+        isLoading = true;
+        var response = await ReservationService.GetDashboardStatsAsync();
+        if (response.Success && response.Data is not null)
+        {
+            stats = response.Data;
+        }
+        else
+        {
+            errorMessage = response.Message;
+        }
+        isLoading = false;
+    }
+
+    private static string GetProgressColor(double rate) => rate switch
+    {
+        >= 80 => "bg-success",
+        >= 40 => "bg-primary",
+        _ => "bg-warning"
+    };
+}

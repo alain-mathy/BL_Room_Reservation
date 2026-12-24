@@ -15,6 +15,7 @@ public class Event
     public string? ImageUrl { get; set; }
     public bool IsPublished { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public string Currency { get; set; } = "EUR";
 
     // Manager who created/manages this event
     public int CreatedByUserId { get; set; }

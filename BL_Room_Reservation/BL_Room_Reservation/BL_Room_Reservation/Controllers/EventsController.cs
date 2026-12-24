@@ -1,52 +1,67 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using BL_Room_Reservation.Shared.DTOs.Auth;
+﻿using BL_Room_Reservation.Shared.DTOs.Auth;
 using BL_Room_Reservation.Shared.DTOs.Events;
+using BL_Room_Reservation.Shared.DTOs.EventSessions;
+using BL_Room_Reservation.Shared.Enums;
 using BL_Room_Reservation.Shared.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace BL_Room_Reservation.Controllers;
 
 [ApiController]
 [Route("api/events")]
-[Authorize]
-public class EventsController(IEventService service) : ControllerBase
+public class EventsController(IEventService eventService) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<ServiceResponse<List<EventDto>>>> GetAll([FromQuery] string? searchTerm = null, [FromQuery] bool includeDeleted = false)
-        => Ok(await service.GetAllAsync(searchTerm, includeDeleted));
-
-    [HttpGet("{id:int}")]
-    public async Task<ActionResult<ServiceResponse<EventDto>>> GetById(int id)
+    public async Task<IActionResult> GetPublished([FromQuery] string? category, [FromQuery] string? search)
     {
-        var result = await service.GetByIdAsync(id);
+        var result = await eventService.GetPublishedEventsAsync(category, search);
+        return Ok(result);
+    }
+
+    [HttpGet("slug/{slug}")]
+    public async Task<IActionResult> GetBySlug(string slug)
+    {
+        var result = await eventService.GetEventBySlugAsync(slug);
         return result.Success ? Ok(result) : NotFound(result);
     }
 
+    [HttpGet("sessions/{sessionId:int}/seat-map")]
+    public async Task<IActionResult> GetSessionSeatMap(int sessionId)
+    {
+        var result = await eventService.GetSessionSeatMapAsync(sessionId);
+        return result.Success ? Ok(result) : NotFound(result);
+    }
+
+    [HttpGet("manage")]
+    [Authorize(Roles = nameof(UserRole.Admin) + "," + nameof(UserRole.Manager))]
+    public async Task<IActionResult> GetAllForManagement()
+    {
+        var result = await eventService.GetAllEventsForManagementAsync();
+        return Ok(result);
+    }
+
     [HttpPost]
-    public async Task<ActionResult<ServiceResponse<EventDto>>> Create([FromBody] EventDto dto)
+    [Authorize(Roles = nameof(UserRole.Admin) + "," + nameof(UserRole.Manager))]
+    public async Task<IActionResult> CreateEvent([FromBody] CreateEventDTO dto)
     {
-        var result = await service.CreateAsync(dto);
+        var result = await eventService.CreateEventAsync(dto);
         return result.Success ? Ok(result) : BadRequest(result);
     }
 
-    [HttpPut]
-    public async Task<ActionResult<ServiceResponse<EventDto>>> Update([FromBody] EventDto dto)
+    [HttpPost("sessions")]
+    [Authorize(Roles = nameof(UserRole.Admin) + "," + nameof(UserRole.Manager))]
+    public async Task<IActionResult> CreateSession([FromBody] CreateEventSessionDTO dto)
     {
-        var result = await service.UpdateAsync(dto);
+        var result = await eventService.CreateSessionAsync(dto);
         return result.Success ? Ok(result) : BadRequest(result);
     }
 
-    [HttpDelete("{id:int}")]
-    public async Task<ActionResult<ServiceResponse<bool>>> SoftDelete(int id)
+    [HttpPatch("sessions/{sessionId:int}/cancel")]
+    [Authorize(Roles = nameof(UserRole.Admin) + "," + nameof(UserRole.Manager))]
+    public async Task<IActionResult> CancelSession(int sessionId)
     {
-        var result = await service.SoftDeleteAsync(id);
-        return result.Success ? Ok(result) : BadRequest(result);
-    }
-
-    [HttpPut("{id:int}/restore")]
-    public async Task<ActionResult<ServiceResponse<bool>>> Restore(int id)
-    {
-        var result = await service.RestoreAsync(id);
-        return result.Success ? Ok(result) : BadRequest(result);
+        var result = await eventService.CancelSessionAsync(sessionId);
+        return result.Success ? Ok(result) : NotFound(result);
     }
 }

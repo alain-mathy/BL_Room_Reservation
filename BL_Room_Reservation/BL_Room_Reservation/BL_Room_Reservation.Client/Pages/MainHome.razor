@@ -1,0 +1,148 @@
+﻿@page "/"
+
+<PageTitle>BL_Room_Reservation - Online Ticketing & Space Booking</PageTitle>
+
+<HeadContent>
+    <meta name="description" content="Book cinema tickets, coworking desks, and workshops online with real-time interactive SVG seat selection." />
+</HeadContent>
+
+<!-- Hero Section -->
+<section class="bg-dark text-white py-5 rounded-3 mb-5 shadow-sm">
+    <div class="container py-2 px-4">
+        <span class="badge bg-primary mb-2 px-3 py-2">Real-Time SVG Seat Selection</span>
+        <h1 class="display-5 fw-bold mb-3">Book Your Seats & Workspaces in Seconds</h1>
+        <p class="lead text-white-50 mb-4" style="max-width: 650px;">
+            Browse cinema screenings, coworking spaces, and live events. Pick your exact spot on our interactive room layout and lock your reservation instantly.
+        </p>
+        <div class="d-flex flex-wrap gap-3">
+            <a href="/events" class="btn btn-primary btn-lg px-4">Explore Catalog</a>
+            <a href="/my-reservations" class="btn btn-outline-light btn-lg px-4">My Bookings</a>
+        </div>
+    </div>
+</section>
+<!-- How It Works Section -->
+<section class="container mb-5">
+    <div class="row g-4 text-center">
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm p-3">
+                <div class="card-body">
+                    <div class="text-primary mb-2">
+                        <svg xmlns="http://w3.org" width="28" height="28" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0" />
+                        </svg>
+                    </div>
+                    <h2 class="h5 fw-bold">1. Choose an Event</h2>
+                    <p class="text-muted small mb-0">
+                        Browse our catalog by category or date to find your screening, workshop, or coworking slot.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm p-3">
+                <div class="card-body">
+                    <div class="text-primary mb-2">
+                        <svg xmlns="http://w3.org" width="28" height="28" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M1 2a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1zm5 0a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1zm5 0a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1z" />
+                        </svg>
+                    </div>
+                    <h2 class="h5 fw-bold">2. Pick Seats on SVG Map</h2>
+                    <p class="text-muted small mb-0">
+                        Select Standard, VIP, or Accessible seats directly on the interactive room layout.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm p-3">
+                <div class="card-body">
+                    <div class="text-primary mb-2">
+                        <svg xmlns="http://w3.org" width="28" height="28" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0m-3.97-3.03a.75.75 0 0 0-1.08.022L7.477 9.417 5.384 7.323a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-.01-1.05z" />
+                        </svg>
+                    </div>
+                    <h2 class="h5 fw-bold">3. Instant Confirmation</h2>
+                    <p class="text-muted small mb-0">
+                        Your seats are locked for 10 minutes while you review your cart and confirm.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+<!-- Featured Upcoming Events -->
+<section class="container pb-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="h4 fw-bold mb-0">Featured Events & Spaces</h2>
+        <a href="/events" class="btn btn-outline-primary btn-sm">View All &rarr;</a>
+    </div>
+
+    @if (featuredEvents.Count == 0)
+    {
+        <div class="card shadow-sm p-4 text-center text-muted">
+            <p class="mb-0">No events are currently published. Check back soon!</p>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var ev in featuredEvents)
+            {
+                <div class="col-md-4">
+                    <article class="card h-100 shadow-sm border-0">
+                        @if (!string.IsNullOrWhiteSpace(ev.ImageUrl))
+                        {
+                            <img src="@ev.ImageUrl" alt="@ev.Title" class="card-img-top" style="height: 180px; object-fit: cover;" />
+                        }
+                        else
+                        {
+                            <div class="bg-secondary text-white d-flex align-items-center justify-content-center" style="height: 180px;">
+                                <span class="fs-5 fw-semibold">@ev.Category</span>
+                            </div>
+                        }
+
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">@ev.Category</span>
+                                <small class="text-muted">@ev.DurationMinutes min</small>
+                            </div>
+
+                            <h3 class="h5 card-title fw-bold">
+                                <a href="/events/@ev.Slug" class="text-decoration-none text-dark stretched-link">@ev.Title</a>
+                            </h3>
+
+                            <p class="card-text text-muted small flex-grow-1">@ev.Description</p>
+
+                            <div class="pt-3 mt-2 border-top d-flex justify-content-between align-items-center">
+                                @if (ev.StartingPrice.HasValue)
+                                {
+                                    <span class="fw-bold text-primary">From @ev.StartingPrice.Value.FormatPrice(ev.Currency)</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">Coming soon</span>
+                                }
+                                <span class="small fw-semibold text-dark">Book &rarr;</span>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private List<EventSummaryDTO> featuredEvents = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var response = await EventService.GetPublishedEventsAsync();
+        if (response.Success && response.Data is not null)
+        {
+            featuredEvents = response.Data.Take(3).ToList();
+        }
+    }
+}

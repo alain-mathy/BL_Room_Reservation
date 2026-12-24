@@ -54,6 +54,12 @@ builder.Services.AddScoped<IUserService, ServerUserService>();
 builder.Services.AddScoped<IRoleService, ServerRoleService>();
 builder.Services.AddScoped<IEmailService, ServerMigaduEmailService>();
 
+builder.Services.AddScoped<IRoomService, ServerRoomService>();
+builder.Services.AddScoped<IEventService, ServerEventService>();
+builder.Services.AddScoped<IReservationService, ServerReservationService>();
+builder.Services.AddScoped<CartStateService>();
+
+
 builder.Services.AddScoped<ToastService>();
 builder.Services.AddScoped<IAddressService, ClientAddressService>();
 

@@ -14,6 +14,7 @@ public class EventSessionConfiguration : IEntityTypeConfiguration<EventSession>
         builder.Property(es => es.EndTime).IsRequired();
         builder.Property(es => es.BasePrice).HasPrecision(10, 2);
         builder.Property(es => es.IsCancelled).IsRequired().HasDefaultValue(false);
+        builder.Property(es => es.Currency).IsRequired().HasMaxLength(5).HasDefaultValue("EUR");
 
         builder.HasOne(es => es.Event)
             .WithMany(e => e.Sessions)
