@@ -66,6 +66,12 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.UseWebAssemblyDebugging();
+    using (var scope = app.Services.CreateScope())
+    {
+        var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>();
+        await using var dbContext = await dbFactory.CreateDbContextAsync();
+        await DbInitializer.SeedAsync(dbContext);
+    }
 }
 else
 {
