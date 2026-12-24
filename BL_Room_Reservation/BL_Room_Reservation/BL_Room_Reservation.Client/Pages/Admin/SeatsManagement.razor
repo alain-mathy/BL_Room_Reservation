@@ -1,0 +1,237 @@
+﻿@page "/admin/seats"
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.QuickGrid
+@using BL_Room_Reservation.Shared.DTOs.Seats
+@using BL_Room_Reservation.Shared.Interfaces
+@attribute [Authorize]
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+@inject ISeatService SeatService
+
+
+
+@using System.Text
+@inject IJSRuntime JS
+
+<PageTitle>Seats Management - BL_Room_Reservation</PageTitle>
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0"><i class="bi bi-collection-fill text-primary me-2"></i>Seats Management</h2>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-success" @onclick="ExportCsvAsync" disabled="@(!FilteredItems.Any())">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV
+            </button>
+            <button type="button" class="btn btn-primary" @onclick="OpenCreateModal">
+                <i class="bi bi-plus-lg me-1"></i> New Seat
+            </button>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <input type="search" class="form-control" style="width: 300px;" placeholder="Search by name or description..."
+                   @bind="searchTerm" @bind:event="oninput" />
+            
+            <div class="form-check ms-2">
+                <input class="form-check-input" type="checkbox" id="includeDeletedCheck"
+                       checked="@includeDeleted" @onchange="OnIncludeDeletedChanged" />
+                <label class="form-check-label text-nowrap" for="includeDeletedCheck">Show deleted</label>
+            </div>
+            <button class="btn btn-outline-secondary text-nowrap ms-2" @onclick="ResetFiltersAsync">Reset</button>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            <span class="text-nowrap">Lines:</span>
+            <select class="form-select w-auto" @bind="pagination.ItemsPerPage">
+                <option value="10">10</option>
+                <option value="20">20</option>
+                <option value="@int.MaxValue">All (@FilteredItems.Count())</option>
+            </select>
+        </div>
+    </div>
+
+    @if (items is null)
+    {
+        <p><em>Loading seats...</em></p>
+    }
+    else if (!FilteredItems.Any())
+    {
+        <div class="alert alert-info">No seats match the current filters.</div>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="table-responsive">
+                <QuickGrid Items="@FilteredItems" Pagination="@pagination" Class="table table-striped table-hover align-middle mb-0">
+                    <PropertyColumn Property="@(x => x.Id)" Title="ID" Sortable="true" />
+                    
+                    <PropertyColumn Property="@(x => x.Name)" Title="Name" Sortable="true" />
+                    <PropertyColumn Property="@(x => x.Description)" Title="Description" Sortable="true" />
+                    <TemplateColumn Title="Created" Sortable="true" SortBy="@(GridSort<SeatDto>.ByAscending(x => x.CreatedAt))">
+                        @context.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")
+                    </TemplateColumn>
+                    
+                    <TemplateColumn Title="Status" Sortable="true" SortBy="@(GridSort<SeatDto>.ByAscending(x => x.IsDeleted))">
+                        @if (context.IsDeleted) { <span class="badge bg-danger">Deleted</span> }
+                        else { <span class="badge bg-success">Active</span> }
+                    </TemplateColumn>
+
+                    <TemplateColumn Title="Actions" Align="Align.End">
+                        <div class="d-flex justify-content-end gap-1">
+                            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="() => OpenEditModal(context)">
+                                <i class="bi bi-pencil-square me-1"></i> Edit
+                            </button>
+                            @if (!context.IsDeleted)
+                            {
+                                <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => DeleteAsync(context)">
+                                    <i class="bi bi-trash me-1"></i> Delete
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-outline-success btn-sm" @onclick="() => RestoreAsync(context)">
+                                    <i class="bi bi-arrow-counterclockwise me-1"></i> Restore
+                                </button>
+                            }
+                        </div>
+                    </TemplateColumn>
+                </QuickGrid>
+            </div>
+        </div>
+        <div class="mt-3"><Paginator State="@pagination" /></div>
+    }
+</div>
+
+@if (editingItem is not null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">@(editingItem.Id == 0 ? "New Seat" : "Edit Seat")</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CloseModal"></button>
+                </div>
+                <EditForm Model="editingItem" OnValidSubmit="SaveAsync">
+                    <DataAnnotationsValidator />
+                    <div class="modal-body">
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Name <span class="text-danger">*</span></label>
+                            <InputText class="form-control" @bind-Value="editingItem.Name" />
+                            <ValidationMessage For="@(() => editingItem.Name)" class="text-danger small" />
+                        </div>
+                        <div class="mb-3">
+                            
+                            <label class="form-label">Description</label>
+                            <InputTextArea class="form-control" rows="3" @bind-Value="editingItem.Description" />
+                            <ValidationMessage For="@(() => editingItem.Description)" class="text-danger small" />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CloseModal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" disabled="@isSaving">
+                            @(isSaving ? "Saving..." : "Save")
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<SeatDto>? items;
+    private SeatDto? editingItem;
+    private string searchTerm = string.Empty;
+    private bool includeDeleted;
+    private bool isSaving;
+    
+    
+    private PaginationState pagination = new() { ItemsPerPage = int.MaxValue };
+
+    private IQueryable<SeatDto> FilteredItems => (items ?? [])
+        .Where(x => string.IsNullOrWhiteSpace(searchTerm)
+                 || x.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)
+                 || (x.Description != null && x.Description.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)))
+        .AsQueryable();
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        
+        
+        var result = await SeatService.GetAllAsync(searchTerm, includeDeleted);
+        if (result.Success) items = result.Data;
+        else ToastService.ShowError(result.Message ?? "Failed to load seats.");
+    }
+
+    private void OpenCreateModal() => editingItem = new SeatDto();
+    private void OpenEditModal(SeatDto item) => editingItem = new SeatDto { Id = item.Id, Name = item.Name, Description = item.Description, CreatedAt = item.CreatedAt, IsDeleted = item.IsDeleted  };
+    private void CloseModal() => editingItem = null;
+
+    private async Task SaveAsync()
+    {
+        if (editingItem is null) return;
+        isSaving = true;
+        try
+        {
+            var result = editingItem.Id == 0
+                ? await SeatService.CreateAsync(editingItem)
+                : await SeatService.UpdateAsync(editingItem);
+
+            if (result.Success) { ToastService.ShowSuccess(result.Message ?? "Saved."); editingItem = null; await LoadAsync(); }
+            else ToastService.ShowError(result.Message ?? "Save failed.");
+        }
+        finally { isSaving = false; }
+    }
+
+    private async Task DeleteAsync(SeatDto item)
+    {
+        var res = await SeatService.SoftDeleteAsync(item.Id);
+        if (res.Success) { ToastService.ShowSuccess(res.Message ?? "Deactivated."); await LoadAsync(); }
+        else ToastService.ShowError(res.Message ?? "Error.");
+    }
+
+    private async Task RestoreAsync(SeatDto item)
+    {
+        var res = await SeatService.RestoreAsync(item.Id);
+        if (res.Success) { ToastService.ShowSuccess(res.Message ?? "Restored."); await LoadAsync(); }
+        else ToastService.ShowError(res.Message ?? "Error.");
+    }
+
+    private async Task OnIncludeDeletedChanged(ChangeEventArgs e) { includeDeleted = e.Value is bool b && b; await LoadAsync(); }
+    private async Task ResetFiltersAsync() 
+    {
+        searchTerm = string.Empty; 
+        includeDeleted = false; 
+        
+        await LoadAsync(); 
+    }
+    
+    
+    private async Task ExportCsvAsync()
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("Id;Name;Description;CreatedAt;Status");
+
+        foreach (var item in FilteredItems)
+        {
+            string status = item.IsDeleted ? "Deleted" : "Active";
+            sb.AppendLine($"{item.Id};{EscapeCsv(item.Name)};{EscapeCsv(item.Description)};{item.CreatedAt.ToLocalTime():dd/MM/yyyy};{status}");
+        }
+
+        var bom = Encoding.UTF8.GetPreamble();
+        var csvBytes = bom.Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
+        var base64 = Convert.ToBase64String(csvBytes);
+        var fileName = $"seats_{DateTime.Now:yyyyMMdd}.csv";
+
+        await JS.InvokeVoidAsync("eval", $"var a=document.createElement('a');a.href='data:text/csv;charset=utf-8;base64,{base64}';a.download='{fileName}';document.body.appendChild(a);a.click();document.body.removeChild(a);");
+    }
+
+    private static string EscapeCsv(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return string.Empty;
+        return $"\"{value.Replace("\"", "\"\"")}\"";
+    }
+}

@@ -38,5 +38,8 @@ namespace BL_Room_Reservation.Entities
         public int RoleId { get; set; }
         public Role Role { get; set; } = default!;
 
+        public ICollection<Event> CreatedEvents { get; set; } = [];
+        public ICollection<Reservation> Reservations { get; set; } = [];
+
     }
 }
