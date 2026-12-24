@@ -1,0 +1,409 @@
+﻿@if (_profile is null)
+{
+    <div class="text-center p-4">
+        <span class="spinner-border text-primary" role="status"></span>
+    </div>
+}
+else
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-body p-4">
+            <EditForm Model="_updateModel" OnValidSubmit="HandleUpdateProfileAsync">
+                <DataAnnotationsValidator />
+                <fieldset disabled="@IsReadOnly">
+                    <!-- Avatar Upload & Preview Section -->
+                    @if (!IsReadOnly)
+                    {
+                        <div class="d-flex flex-column flex-sm-row align-items-center gap-3 mb-4 pb-3 border-bottom">
+                            @if (!string.IsNullOrWhiteSpace(_updateModel.ImageUrl))
+                            {
+                                <img src="@_updateModel.ImageUrl"
+                                     alt="Profile avatar"
+                                     class="rounded-circle border shadow-sm"
+                                     style="width: 84px; height: 84px; object-fit: cover;" />
+                            }
+                            else
+                            {
+                                <div class="rounded-circle bg-light border d-flex align-items-center justify-content-center text-secondary"
+                                     style="width: 84px; height: 84px;">
+                                    <i class="bi bi-person-fill" style="font-size: 2.5rem;"></i>
+                                </div>
+                            }
+
+                            <div class="flex-grow-1 w-100">
+                                <label for="avatarUpload" class="form-label fw-semibold mb-1">Profile Picture</label>
+                                <div class="d-flex align-items-center gap-2">
+                                    <InputFile id="avatarUpload"
+                                               class="form-control form-control-sm"
+                                               accept=".jpg,.jpeg,.png,.webp"
+                                               OnChange="HandleFileSelectedAsync"
+                                               disabled="@_isUploadingImage" />
+
+                                    @if (!string.IsNullOrWhiteSpace(_updateModel.ImageUrl))
+                                    {
+                                        <button type="button"
+                                                class="btn btn-outline-danger btn-sm"
+                                                title="Remove picture"
+                                                @onclick="RemoveAvatar">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    }
+                                </div>
+                                <small class="text-muted">JPG, PNG or WEBP. Max size: 2 MB.</small>
+                                @if (_isUploadingImage)
+                                {
+                                    <div class="text-primary small mt-1">
+                                        <span class="spinner-border spinner-border-sm me-1"></span>
+                                        <span>Uploading image...</span>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold mb-1">Profile Picture</label>
+                            @if (!string.IsNullOrWhiteSpace(_updateModel.ImageUrl))
+                            {
+                                <img src="@_updateModel.ImageUrl"
+                                     alt="Profile avatar"
+                                     class="rounded-circle border shadow-sm mb-2"
+                                     style="width: 84px; height: 84px; object-fit: cover;" />
+                            }
+                            else
+                            {
+                                <div class="rounded-circle bg-light border d-flex align-items-center justify-content-center text-secondary mb-2"
+                                     style="width: 84px; height: 84px;">
+                                    <i class="bi bi-person-fill" style="font-size: 2.5rem;"></i>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small">Email Address (Read-only)</label>
+                            <input type="text" class="form-control bg-light" value="@_profile.Email" readonly />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small">Member Since</label>
+                            <input type="text" class="form-control bg-light" value="@_profile.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")" readonly />
+                        </div>
+                    </div>
+
+                    <hr class="my-3" />
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="firstName" class="@LabelCss">First Name <span class="text-danger">*</span></label>
+                            <InputText id="firstName" class="@InputCss" @bind-Value="_updateModel.FirstName" />
+                            <ValidationMessage For="@(() => _updateModel.FirstName)" class="text-danger small" />
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label for="lastName" class="@LabelCss">Last Name <span class="text-danger">*</span></label>
+                            <InputText id="lastName" class="@InputCss" @bind-Value="_updateModel.LastName" />
+                            <ValidationMessage For="@(() => _updateModel.LastName)" class="text-danger small" />
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="dob" class="@LabelCss">Date of Birth</label>
+                            <InputDate id="dob" class="@InputCss" @bind-Value="_updateModel.DateOfBirth" />
+                            <ValidationMessage For="@(() => _updateModel.DateOfBirth)" class="text-danger small" />
+                        </div>
+                    </div>
+
+                    <hr class="my-3" />
+                    <h5 class="text-secondary border-bottom pb-2 my-4 fw-bold">Address Details (Optional)</h5>
+                    <div class="mb-4 position-relative">
+                        @if (!IsReadOnly)
+                        {
+                            <AddressAutocomplete Label="Search your address (Auto-complete)"
+                                                 Placeholder="Start typing to update your address (e.g., 10 Rue de la Paix)..."
+                                                 DefaultValue="@_initialAddressQuery"
+                                                 OnAddressSelected="HandleAddressMapping" />
+                        }
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-9 mb-3">
+                            <label for="street" class="@LabelCss">Street</label>
+                            <InputText id="street" class="@InputCss" @bind-Value="_updateModel.Street" />
+                            <ValidationMessage For="@(() => _updateModel.Street)" class="text-danger small" />
+                        </div>
+
+                        <div class="col-md-3 mb-3">
+                            <label for="houseNumber" class="@LabelCss">Number</label>
+                            <InputText id="houseNumber" class="@InputCss" @bind-Value="_updateModel.HouseNumber" />
+                            <ValidationMessage For="@(() => _updateModel.HouseNumber)" class="text-danger small" />
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="postalCode" class="@LabelCss">Postal Code</label>
+                            <InputText id="postalCode" class="@InputCss" @bind-Value="_updateModel.PostalCode" />
+                            <ValidationMessage For="@(() => _updateModel.PostalCode)" class="text-danger small" />
+                        </div>
+
+                        <div class="col-md-8 mb-3">
+                            <label for="city" class="@LabelCss">City</label>
+                            <InputText id="city" class="@InputCss" @bind-Value="_updateModel.City" />
+                            <ValidationMessage For="@(() => _updateModel.City)" class="text-danger small" />
+                        </div>
+                    </div>
+                </fieldset>
+
+                @if (!IsReadOnly)
+                {
+                    <div class="d-flex justify-content-end gap-2 mt-3">
+                        <button type="submit" class="btn btn-primary" disabled="@(_isSaving || _isUploadingImage)">
+                            @if (_isSaving)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                <span>Saving...</span>
+                            }
+                            else
+                            {
+                                <i class="bi bi-check-lg me-1"></i>
+                                <span>Save Changes</span>
+                            }
+                        </button>
+                    </div>
+                }
+
+                @if (CanChangeRole)
+                {
+                    <hr class="my-3" />
+                    <div class="row align-items-end">
+                        <div class="col-md-6 mb-3 mb-md-0">
+                            <label for="userRoleSelect" class="form-label fw-semibold">Role</label>
+                            <select id="userRoleSelect" class="form-select" @bind="_selectedRole" disabled="@_isUpdatingRole">
+                                @foreach (var role in _roles)
+                                {
+                                    <option value="@role.Name" selected="@(role.Name == _selectedRole)">@role.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <button type="button"
+                                    class="btn btn-warning"
+                                    disabled="@(_isUpdatingRole || _selectedRole == _profile.RoleName)"
+                                    @onclick="HandleUpdateRoleAsync">
+                                @if (_isUpdatingRole)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                    <span>Updating Role...</span>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-shield-lock me-1"></i>
+                                    <span>Update Role</span>
+                                }
+                            </button>
+                        </div>
+                    </div>
+                }
+                
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public UserProfileDto? Profile { get; set; }
+    [Parameter] public int? UserId { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private UpdateProfileRequestDto _updateModel = new();
+    private UserProfileDto? _profile;
+    private bool _isSaving;
+    private bool _isUploadingImage;
+    private string _initialAddressQuery = string.Empty;
+    private List<RoleDto> _roles = [];
+    private string _selectedRole = string.Empty;
+    private bool _isAdmin;
+    private bool _isAdminOrManager;
+    private bool _isUpdatingRole;
+    private int? _currentUserId;
+
+    private string LabelCss => IsReadOnly ? "form-label text-muted small" : "form-label";
+    private string InputCss => IsReadOnly ? "form-control bg-light text-muted" : "form-control";
+
+
+    // All form fields are read-only if the logged-in user is Admin or Manager
+    private bool IsReadOnly => _isAdminOrManager;
+
+    // Only an Admin can change the role of another user (and not the seed Admin account Id=1)
+    private bool CanChangeRole => _isAdmin && _profile is not null && _profile.Id != _currentUserId && _profile.Id != 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        _isAdmin = user.IsInRole(nameof(UserRole.Admin));
+        _isAdminOrManager = _isAdmin || user.IsInRole(nameof(UserRole.Manager));
+
+        var idClaim = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (int.TryParse(idClaim, out var parsedId))
+        {
+            _currentUserId = parsedId;
+        }
+
+        if (_isAdmin)
+        {
+            _roles = await RoleService.GetAllRolesAsync();
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_isAdmin && _roles.Count == 0)
+        {
+            _roles = await RoleService.GetAllRolesAsync();
+        }
+
+        if (Profile is not null)
+        {
+            _profile = Profile;
+            _selectedRole = _profile.RoleName;
+        }
+        else
+        {
+            var res = await UserService.GetUserProfileAsync(UserId);
+            if (res.Success) _profile = res.Data;
+        }
+
+        if (_profile is not null)
+        {
+            _selectedRole = _profile.RoleName;
+            _updateModel = new UpdateProfileRequestDto
+            {
+                FirstName = _profile.FirstName,
+                LastName = _profile.LastName,
+                ImageUrl = _profile.ImageUrl,
+                DateOfBirth = _profile.DateOfBirth,
+                Street = _profile.Street,
+                HouseNumber = _profile.HouseNumber,
+                PostalCode = _profile.PostalCode,
+                City = _profile.City
+            };
+            _initialAddressQuery = string.Join(" ", new[] { _profile.Street, _profile.HouseNumber, _profile.PostalCode, _profile.City }
+            .Where(s => !string.IsNullOrWhiteSpace(s)));
+        }
+    }
+
+    private async Task HandleUpdateProfileAsync()
+    {
+        if (_profile is null) return;
+        _isSaving = true;
+        try
+        {
+            if (UserId.HasValue)
+            {
+                var res = await UserService.UpdateUserProfileAsync(_updateModel, UserId);
+                if (res.Success)
+                {
+                    ToastService.ShowSuccess("Profile updated.");
+                    await OnSaved.InvokeAsync();
+                }
+                else ToastService.ShowError(res.Message ?? "Error");
+            }
+            else
+            {
+                bool ok = await JS.InvokeAsync<bool>("authHelper.updateProfile", "/api/users/profile", _updateModel);
+                if (ok) Navigation.NavigateTo("/profile", forceLoad: true);
+                else ToastService.ShowError("Failed to update profile.");
+            }
+        }
+        finally { _isSaving = false; }
+    }
+
+    private async Task HandleFileSelectedAsync(InputFileChangeEventArgs e)
+    {
+        IBrowserFile file = e.File;
+        const long maxFileSize = 2 * 1024 * 1024; // 2 MB
+        if (file.Size > maxFileSize)
+        {
+            ToastService.ShowError("Image size must not exceed 2 MB.");
+            return;
+        }
+        _isUploadingImage = true;
+        try
+        {
+            using MultipartFormDataContent content = new();
+            await using Stream fileStream = file.OpenReadStream(maxFileSize);
+            using StreamContent fileContent = new(fileStream);
+            fileContent.Headers.ContentType = new MediaTypeHeaderValue(file.ContentType);
+            content.Add(fileContent, "file", file.Name);
+            HttpResponseMessage response = await Http.PostAsync("api/users/upload-avatar", content);
+            ImageUploadResultDto? result = await response.Content.ReadFromJsonAsync<ImageUploadResultDto>();
+            if (result is not null && result.IsSuccess && !string.IsNullOrEmpty(result.ImageUrl))
+            {
+                _updateModel.ImageUrl = result.ImageUrl;
+                ToastService.ShowSuccess("Image uploaded. Click 'Save Changes' to apply.");
+            }
+            else
+            {
+                ToastService.ShowError(result?.ErrorMessage ?? "Failed to upload image.");
+            }
+        }
+        catch
+        {
+            ToastService.ShowError("An error occurred while uploading the image.");
+        }
+        finally
+        {
+            _isUploadingImage = false;
+        }
+    }
+
+    private async Task HandleUpdateRoleAsync()
+    {
+        if (_profile is null || !Enum.TryParse<UserRole>(_selectedRole, out var newRole))
+            return;
+
+        _isUpdatingRole = true;
+        try
+        {
+            var request = new UpdateUserRoleRequestDto
+            {
+                UserId = _profile.Id,
+                NewRole = newRole
+            };
+
+            var result = await UserService.UpdateUserRoleAsync(request);
+            if (result.Success)
+            {
+                _profile.RoleName = _selectedRole;
+                ToastService.ShowSuccess(result.Message ?? "Role updated successfully.");
+                if (OnSaved.HasDelegate)
+                {
+                    await OnSaved.InvokeAsync();
+                }
+            }
+            else
+            {
+                ToastService.ShowError(result.Message ?? "Failed to update role.");
+            }
+        }
+        finally
+        {
+            _isUpdatingRole = false;
+        }
+    }
+
+    private void RemoveAvatar() => _updateModel.ImageUrl = null;
+
+    private void HandleAddressMapping(ProxyAddressItem selectedAddress)
+    {
+        _updateModel.Street = selectedAddress.Street;
+        _updateModel.HouseNumber = selectedAddress.HouseNumber;
+        _updateModel.PostalCode = selectedAddress.PostalCode;
+        _updateModel.City = selectedAddress.City;
+    }
+}

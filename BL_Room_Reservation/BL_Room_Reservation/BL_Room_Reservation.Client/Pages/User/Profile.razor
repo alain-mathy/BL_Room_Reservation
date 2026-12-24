@@ -1,0 +1,62 @@
+﻿@page "/profile"
+@attribute [Authorize]
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+
+<PageTitle>My Profile - BL Library</PageTitle>
+
+<div class="container mt-4 mb-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            @if (_isLoading)
+            {
+                <div class="text-center my-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+            }
+            else if (_profile is null)
+            {
+                <div class="alert alert-warning">Unable to load your profile.</div>
+            }
+            else
+            {
+                <UserProfile />
+
+                @if (_profile.RoleName != nameof(UserRole.Admin))
+                {
+                    <DeleteAccountSection />
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private UserProfileDto? _profile;
+    private bool _isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var result = await UserService.GetUserProfileAsync();
+            if (result.Success)
+            {
+                _profile = result.Data;
+            }
+            else
+            {
+                ToastService.ShowError(result.Message ?? "Failed to load profile information.");
+            }
+        }
+        catch
+        {
+            ToastService.ShowError("Failed to load profile information.");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}

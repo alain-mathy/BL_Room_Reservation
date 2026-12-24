@@ -1,0 +1,376 @@
+﻿@page "/register"
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+
+<PageTitle>Register - BL Inventory</PageTitle>
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0">
+                <div class="card-body p-4 p-md-5">
+                    <div class="text-center mb-4">
+                        <i class="bi bi-person-plus text-primary fs-1"></i>
+                        <h2 class="fw-bold mt-2">Create an Account</h2>
+                        <p class="text-muted">Join BL Inventory to track and manage equipment</p>
+                    </div>
+
+                    <EditForm Model="_registerModel" OnValidSubmit="HandleRegisterAsync" FormName="RegisterForm">
+                        <DataAnnotationsValidator />
+
+                        <h5 class="border-bottom pb-2 mb-3 text-primary">
+                            <i class="bi bi-shield-lock me-2"></i>Account Details
+                        </h5>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label for="firstName" class="form-label">First Name <span class="text-danger">*</span></label>
+                                <InputText id="firstName" class="form-control" @bind-Value="_registerModel.FirstName" placeholder="John" />
+                                <ValidationMessage For="@(() => _registerModel.FirstName)" class="text-danger small" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="lastName" class="form-label">Last Name <span class="text-danger">*</span></label>
+                                <InputText id="lastName" class="form-control" @bind-Value="_registerModel.LastName" placeholder="Doe" />
+                                <ValidationMessage For="@(() => _registerModel.LastName)" class="text-danger small" />
+                            </div>
+
+                            <div class="col-12">
+                                <label for="email" class="form-label">Email Address <span class="text-danger">*</span></label>
+                                <InputText id="email" class="form-control" @bind-Value="_registerModel.Email" placeholder="john.doe@company.com" />
+                                <ValidationMessage For="@(() => _registerModel.Email)" class="text-danger small" />
+                            </div>
+
+                            <!-- Passwords Row -->
+                            <div class="row g-3 mb-2">
+                                <div class="col-md-6">
+                                    <label for="password" class="form-label fw-semibold">Password <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <input id="password"
+                                               type="@(_showPassword ? "text" : "password")"
+                                               class="form-control"
+                                               placeholder="••••••••"
+                                               autocomplete="new-password"
+                                               @bind="_registerModel.Password"
+                                               @bind:event="oninput" /> 
+                                        <button type="button"
+                                                class="btn btn-outline-secondary"
+                                                @onclick="TogglePasswordVisibility"
+                                                title="@(_showPassword ? "Hide password" : "Show password")">
+                                            @(_showPassword ? "🙈" : "👁️")
+                                        </button>
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(_registerModel.Password))
+                                    {
+                                        var force = CalculateStrength(_registerModel.Password);
+                                        <div class="progress mt-2" style="height: 5px;">
+                                            <div class="progress-bar @force.Css" style="width: @force.Pct%"></div>
+                                        </div>
+                                        <small class="text-muted" style="font-size: 0.75rem;">Strength : <strong>@force.Label</strong></small>
+                                    }
+                                    <ValidationMessage For="() => _registerModel.Password" class="text-danger small" />
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label for="confirmPassword" class="form-label fw-semibold">Confirm Password <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <input id="confirmPassword"
+                                               type="@(_showPassword ? "text" : "password")"
+                                               class="form-control"
+                                               placeholder="••••••••"
+                                               autocomplete="new-password"
+                                               @bind="_registerModel.ConfirmPassword"
+                                               @bind:event="oninput" />
+                                        <button type="button"
+                                                class="btn btn-outline-secondary"
+                                                @onclick="TogglePasswordVisibility"
+                                                title="@(_showPassword ? "Hide password" : "Show password")">
+                                            @(_showPassword ? "🙈" : "👁️")
+                                        </button>
+                                    </div>
+                                    <ValidationMessage For="() => _registerModel.ConfirmPassword" class="text-danger small" />
+                                </div>
+                            </div>
+
+
+                            <!-- Real-time password requirement indicators -->
+                            <div class="mb-3 p-3 bg-light rounded-2 border">
+                                <p class="small fw-semibold text-muted mb-2">Password requirements:</p>
+                                <ul class="list-unstyled small mb-0">
+                                    <li class="@(HasMinLength ? "text-success fw-semibold" : "text-danger")">
+                                        <i class="bi @(HasMinLength ? "bi-check-circle-fill" : "bi-circle") me-2"></i>At least 8 characters
+                                    </li>
+                                    <li class="@(HasUpperCase ? "text-success fw-semibold" : "text-danger")">
+                                        <i class="bi @(HasUpperCase ? "bi-check-circle-fill" : "bi-circle") me-2"></i>At least 1 uppercase letter
+                                    </li>
+                                    <li class="@(HasLowerCase ? "text-success fw-semibold" : "text-danger")">
+                                        <i class="bi @(HasLowerCase ? "bi-check-circle-fill" : "bi-circle") me-2"></i>At least 1 lowercase letter
+                                    </li>
+                                    <li class="@(HasNumber ? "text-success fw-semibold" : "text-danger")">
+                                        <i class="bi @(HasNumber ? "bi-check-circle-fill" : "bi-circle") me-2"></i>At least 1 number
+                                    </li>
+                                    <li class="@(HasSpecialChar ? "text-success fw-semibold" : "text-danger")">
+                                        <i class="bi @(HasSpecialChar ? "bi-check-circle-fill" : "bi-circle") me-2"></i>At least 1 special character
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <h5 class="border-bottom pb-2 mb-3 text-secondary">
+                            <h5 class="text-secondary border-bottom pb-2 my-4 fw-bold">Profile & Address (Optional)</h5>
+                        </h5>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label for="dob" class="form-label">Date of Birth</label>
+                                <InputDate id="dob" class="form-control" @bind-Value="_registerModel.DateOfBirth" />
+                                <ValidationMessage For="@(() => _registerModel.DateOfBirth)" class="text-danger small" />
+                            </div>
+
+                            <div class="flex-grow-1 w-100">
+                                <label for="avatarUpload" class="form-label fw-semibold mb-1">Profile Picture</label>
+                                <div class="d-flex align-items-center gap-2">
+                                    <InputFile id="avatarUpload"
+                                               class="form-control form-control-sm"
+                                               accept=".jpg,.jpeg,.png,.webp"
+                                               OnChange="HandleFileSelectedAsync"
+                                               disabled="@_isUploadingImage" />
+
+                                    @if (!string.IsNullOrWhiteSpace(_registerModel.ImageUrl))
+                                    {
+                                        <button type="button"
+                                                class="btn btn-outline-danger btn-sm"
+                                                title="Remove picture"
+                                                @onclick="RemoveAvatar">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    }
+                                </div>
+                                <small class="text-muted">JPG, PNG or WEBP. Max size: 2 MB.</small>
+                                @if (_isUploadingImage)
+                                {
+                                    <div class="text-primary small mt-1">
+                                        <span class="spinner-border spinner-border-sm me-1"></span>
+                                        <span>Uploading image...</span>
+                                    </div>
+                                }
+                            </div>
+
+                            <h5 class="text-secondary border-bottom pb-2 my-4 fw-bold">Address Details (Optional)</h5>
+                            <!-- PREDICTIVE ADDRESS SEARCH FIELD -->
+                            <div class="mb-4 position-relative">
+                                <AddressAutocomplete Label="Search your address (Auto-complete)"
+                                                     Placeholder="Start typing to update your address (e.g., 10 Rue de la Paix)..."
+                                                     DefaultValue="@_initialAddressQuery"
+                                                     OnAddressSelected="HandleAddressMapping" />
+                            </div>
+                            <div class="col-md-8">
+                                <label for="street" class="form-label">Street</label>
+                                <InputText id="street" class="form-control" @bind-Value="_registerModel.Street" placeholder="Main Street" />
+                                <ValidationMessage For="@(() => _registerModel.Street)" class="text-danger small" />
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="houseNumber" class="form-label">Number</label>
+                                <InputText id="houseNumber" class="form-control" @bind-Value="_registerModel.HouseNumber" placeholder="42A" />
+                                <ValidationMessage For="@(() => _registerModel.HouseNumber)" class="text-danger small" />
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="postalCode" class="form-label">Postal Code</label>
+                                <InputText id="postalCode" class="form-control" @bind-Value="_registerModel.PostalCode" placeholder="1000" />
+                                <ValidationMessage For="@(() => _registerModel.PostalCode)" class="text-danger small" />
+                            </div>
+
+                            <div class="col-md-8">
+                                <label for="city" class="form-label">City</label>
+                                <InputText id="city" class="form-control" @bind-Value="_registerModel.City" placeholder="Brussels" />
+                                <ValidationMessage For="@(() => _registerModel.City)" class="text-danger small" />
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100 py-2" disabled="@_isSubmitting">
+                            @if (_isSubmitting)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                <span>Creating account...</span>
+                            }
+                            else
+                            {
+                                <i class="bi bi-check-circle me-2"></i>
+                                <span>Register</span>
+                            }
+                        </button>
+                    </EditForm>
+
+                    <div class="text-center mt-4">
+                        <span class="text-muted">Already have an account?</span>
+                        <a href="/login" class="text-decoration-none fw-semibold ms-1">Sign in</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private RegisterRequestDto _registerModel { get; set; } = new();
+    private bool _isSubmitting;
+    private bool _showPassword;
+    private string _initialAddressQuery = string.Empty;
+    private bool _isUploadingImage;
+    private bool _isSaving;
+
+    private bool HasMinLength => !string.IsNullOrEmpty(_registerModel.Password) && _registerModel.Password.Length >= 8;
+    private bool HasUpperCase => !string.IsNullOrEmpty(_registerModel.Password) && _registerModel.Password.Any(char.IsUpper);
+    private bool HasLowerCase => !string.IsNullOrEmpty(_registerModel.Password) && _registerModel.Password.Any(char.IsLower);
+    private bool HasNumber => !string.IsNullOrEmpty(_registerModel.Password) && _registerModel.Password.Any(char.IsDigit);
+    private bool HasSpecialChar => !string.IsNullOrEmpty(_registerModel.Password) && _registerModel.Password.Any(ch => !char.IsLetterOrDigit(ch));
+
+
+    private async Task HandleRegisterAsync()
+    {
+        _isSubmitting = true;
+
+        try
+        {
+            var result = await JS.InvokeAsync<JsAuthResponse>(
+                "authHelper.register",
+                "/api/auth/register",
+                _registerModel);
+
+            if (result.IsSuccess)
+            {
+                ToastService.ShowSuccess("Account created! Please enter the 6-digit code sent to your email.");
+                Navigation.NavigateTo($"/verify-email?email={Uri.EscapeDataString(_registerModel.Email)}&mode=register");
+            }
+            else
+            {
+                ToastService.ShowError(result.ErrorMessage ?? "Registration failed.");
+            }
+        }
+        catch (Exception)
+        {
+            ToastService.ShowError("An unexpected error occurred during registration.");
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private sealed class JsAuthResponse
+    {
+        public bool IsSuccess { get; set; }
+        public string? ErrorMessage { get; set; }
+    }
+
+    private async Task HandleFileSelectedAsync(InputFileChangeEventArgs e)
+    {
+        IBrowserFile file = e.File;
+        const long maxFileSize = 2 * 1024 * 1024; // 2 MB
+
+        if (file.Size > maxFileSize)
+        {
+            ToastService.ShowError("Image size must not exceed 2 MB.");
+            return;
+        }
+
+        _isUploadingImage = true;
+
+        try
+        {
+            using MultipartFormDataContent content = new();
+            await using Stream fileStream = file.OpenReadStream(maxFileSize);
+            using StreamContent fileContent = new(fileStream);
+            fileContent.Headers.ContentType = new MediaTypeHeaderValue(file.ContentType);
+
+            content.Add(fileContent, "file", file.Name);
+
+            HttpResponseMessage response = await Http.PostAsync("api/users/upload-avatar", content);
+            ImageUploadResultDto? result = await response.Content.ReadFromJsonAsync<ImageUploadResultDto>();
+
+            if (result is not null && result.IsSuccess && !string.IsNullOrEmpty(result.ImageUrl))
+            {
+                _registerModel.ImageUrl = result.ImageUrl;
+                ToastService.ShowSuccess("Image uploaded. Click 'Save Changes' to apply.");
+            }
+            else
+            {
+                ToastService.ShowError(result?.ErrorMessage ?? "Failed to upload image.");
+            }
+        }
+        catch
+        {
+            ToastService.ShowError("An error occurred while uploading the image.");
+        }
+        finally
+        {
+            _isUploadingImage = false;
+        }
+    }
+
+    private void RemoveAvatar()
+    {
+        _registerModel.ImageUrl = null;
+    }
+
+    private async Task HandleUpdateProfileAsync()
+    {
+        _isSaving = true;
+
+        try
+        {
+            bool ok = await JS.InvokeAsync<bool>("authHelper.updateProfile", "/api/users/profile", _registerModel);
+            if (ok)
+            {
+                Navigation.NavigateTo("/profile", forceLoad: true);
+            }
+            else
+            {
+                ToastService.ShowError("Failed to update profile.");
+            }
+        }
+        catch
+        {
+            ToastService.ShowError("An unexpected error occurred while updating your profile.");
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private void TogglePasswordVisibility()
+    {
+        _showPassword = !_showPassword;
+    }
+
+    private static (int Pct, string Label, string Css) CalculateStrength(string pwd)
+    {
+        int score = 0;
+        if (pwd.Length >= 8) score++;
+        if (pwd.Any(char.IsUpper)) score++;
+        if (pwd.Any(char.IsDigit)) score++;
+        if (pwd.Any(ch => !char.IsLetterOrDigit(ch))) score++;
+        return score switch
+        {
+            <= 1 => (25, "Low", "bg-danger"),
+            2 => (50, "Medium", "bg-warning"),
+            3 => (75, "Good", "bg-info"),
+            _ => (100, "Excellent", "bg-success")
+        };
+    }
+
+    /// <summary>
+    /// Event callback method executed when an address item layout is chosen from the auto-complete dropdown.
+    /// Maps properties directly onto the local user database tracker model reference.
+    /// </summary>
+    /// <param name="selectedAddress">The structural address DTO layer object resolved by the remote proxy engine.</param>
+    private void HandleAddressMapping(ProxyAddressItem selectedAddress)
+    {
+        _registerModel.Street = selectedAddress.Street;
+        _registerModel.HouseNumber = selectedAddress.HouseNumber;
+        _registerModel.PostalCode = selectedAddress.PostalCode;
+        _registerModel.City = selectedAddress.City;
+    }
+}

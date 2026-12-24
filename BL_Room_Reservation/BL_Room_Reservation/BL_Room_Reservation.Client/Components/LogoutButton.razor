@@ -1,0 +1,20 @@
+﻿@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+
+<button type="button" class="btn btn-outline-danger btn-sm" @onclick="HandleLogoutAsync">
+    Logout
+</button>
+
+@code {
+    private async Task HandleLogoutAsync()
+    {
+        try
+        {
+            await AuthService.LogoutAsync();
+            Navigation.NavigateTo("/", forceLoad: true);
+        }
+        catch
+        {
+            ToastService.ShowError("Failed to log out.");
+        }
+    }
+}

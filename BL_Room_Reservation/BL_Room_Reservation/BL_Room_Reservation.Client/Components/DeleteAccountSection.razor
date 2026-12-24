@@ -1,0 +1,94 @@
+﻿
+<div class="card border-danger shadow-sm">
+    <div class="card-header bg-danger text-white">
+        <h6 class="mb-0"><i class="bi bi-exclamation-triangle-fill me-2"></i>Danger Zone</h6>
+    </div>
+    <div class="card-body p-4">
+        <p class="text-muted mb-3">
+            Deleting your account will deactivate your profile and sign you out. Make sure you have returned all borrowed items beforehand.
+        </p>
+
+        @if (!_showDeleteConfirm)
+        {
+            <button type="button" class="btn btn-outline-danger" @onclick="() => _showDeleteConfirm = true">
+                Delete My Account
+            </button>
+        }
+        else
+        {
+            <EditForm Model="_deleteModel" OnValidSubmit="HandleDeleteAccountAsync" class="border rounded p-3 bg-light">
+                <DataAnnotationsValidator />
+
+                <div class="mb-3">
+                    <label for="deletePassword" class="form-label fw-semibold">
+                        Enter your current password to confirm deletion:
+                    </label>
+                    <InputText id="deletePassword" type="password" class="form-control" @bind-Value="_deleteModel.Password" />
+                    <ValidationMessage For="@(() => _deleteModel.Password)" class="text-danger small" />
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-danger" disabled="@_isDeleting">
+                        @if (_isDeleting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                            <span>Deleting...</span>
+                        }
+                        else
+                        {
+                            <span>Confirm Account Deletion</span>
+                        }
+                    </button>
+                    <button type="button"
+                            class="btn btn-secondary"
+                            @onclick="CancelDelete"
+                            disabled="@_isDeleting">
+                        Cancel
+                    </button>
+                </div>
+            </EditForm>
+        }
+    </div>
+</div>
+
+@code {
+    private DeleteAccountRequestDto _deleteModel = new();
+    private bool _showDeleteConfirm;
+    private bool _isDeleting;
+
+    private void CancelDelete()
+    {
+        _showDeleteConfirm = false;
+        _deleteModel = new DeleteAccountRequestDto();
+    }
+
+    private async Task HandleDeleteAccountAsync()
+    {
+        _isDeleting = true;
+
+        try
+        {
+            ServiceResponse<bool> result = await JS.InvokeAsync<ServiceResponse<bool>>(
+                "authHelper.deleteAccount",
+                "/api/users/delete-account",
+                _deleteModel);
+
+            if (result.Success)
+            {
+                Navigation.NavigateTo("/", forceLoad: true);
+            }
+            else
+            {
+                ToastService.ShowError(result.Message ?? "Unable to delete account.");
+            }
+        }
+        catch
+        {
+            ToastService.ShowError("An unexpected error occurred while deleting your account.");
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
+    }
+}
